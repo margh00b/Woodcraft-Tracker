@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { useForm } from "@mantine/form";
@@ -24,15 +24,17 @@ import {
   ActionIcon,
   Table,
   Box,
+  Switch,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
 import { FaPlus, FaTrash, FaTools, FaSave } from "react-icons/fa";
 import { useSupabase } from "@/hooks/useSupabase";
-import { useJobNumbers } from "@/hooks/useJobNumbers";
 import {
   ServiceOrderInput,
   ServiceOrderSchema,
 } from "@/zod/serviceorder.schema";
+import { useJobs } from "@/hooks/useJobs";
+import CustomRichTextEditor from "@/components/RichTextEditor/RichTextEditor";
 
 export default function NewServiceOrder() {
   const { supabase, isAuthenticated } = useSupabase();
@@ -41,8 +43,7 @@ export default function NewServiceOrder() {
   const queryClient = useQueryClient();
 
   // 1. Fetch Jobs (Reusable Hook)
-  const { data: jobOptions, isLoading: jobsLoading } =
-    useJobNumbers(isAuthenticated);
+  const { data: jobOptions, isLoading: jobsLoading } = useJobs(isAuthenticated);
 
   // 2. Fetch Installers (Local Query)
   const { data: installersData, isLoading: installersLoading } = useQuery({
@@ -74,12 +75,64 @@ export default function NewServiceOrder() {
       due_date: null,
       installer_id: null,
       service_type: "",
+      service_type_detail: "",
       service_by: "",
+      service_by_detail: "",
       hours_estimated: 0,
+      chargeable: false,
+      comments: "",
       parts: [],
     },
     validate: zodResolver(ServiceOrderSchema),
   });
+
+  const [existingSOCount, setExistingSOCount] = useState<number | null>(null);
+
+  // Auto-populate Service Order Number when Job ID changes
+  useEffect(() => {
+    const fetchSoNumber = async () => {
+      const jobId = form.values.job_id;
+      if (!jobId) {
+        setExistingSOCount(null);
+        return;
+      }
+
+      try {
+        // 1. Get Job Number
+        const { data: jobData, error: jobError } = await supabase
+          .from("jobs")
+          .select("job_number")
+          .eq("id", jobId)
+          .single();
+
+        if (jobError) throw jobError;
+        if (!jobData) return;
+
+        // 2. Get Count of existing Service Orders for this job
+        const { count, error: countError } = await supabase
+          .from("service_orders")
+          .select("*", { count: "exact", head: true })
+          .eq("job_id", jobId);
+
+        if (countError) throw countError;
+
+        setExistingSOCount(count || 0);
+
+        // 3. Generate Next Suffix
+        const nextSuffix = (count || 0) + 1;
+        const nextSoNumber = `${jobData.job_number}-S${nextSuffix}`;
+
+        // 4. Set Value
+        form.setFieldValue("service_order_number", nextSoNumber);
+      } catch (error) {
+        console.error("Error auto-generating SO number:", error);
+      }
+    };
+
+    fetchSoNumber();
+  }, [form.values.job_id]);
+
+  // ... (rest of the code)
 
   // 4. Submit Mutation
   const submitMutation = useMutation({
@@ -97,8 +150,12 @@ export default function NewServiceOrder() {
             ? Number(values.installer_id)
             : null,
           service_type: values.service_type,
+          service_type_detail: values.service_type_detail,
           service_by: values.service_by,
+          service_by_detail: values.service_by_detail,
           hours_estimated: values.hours_estimated,
+          chargeable: values.chargeable,
+          comments: values.comments,
         })
         .select("service_order_id")
         .single();
@@ -132,7 +189,7 @@ export default function NewServiceOrder() {
         color: "green",
       });
       queryClient.invalidateQueries({ queryKey: ["service_orders_list"] });
-      router.push("/dashboard/service-orders"); // Assuming you will create this list page later
+      router.push("/dashboard/serviceorders"); // Assuming you will create this list page later
     },
     onError: (err: any) => {
       notifications.show({
@@ -181,6 +238,7 @@ export default function NewServiceOrder() {
           display: "flex",
           flexDirection: "column",
           overflowY: "auto",
+          justifyContent: "space-between",
         }}
       >
         <Stack gap="md">
@@ -207,10 +265,21 @@ export default function NewServiceOrder() {
                     withAsterisk
                     {...form.getInputProps("job_id")}
                   />
+
                   <TextInput
-                    label="Service Order Number"
+                    label={
+                      <Group gap="xs">
+                        <Text size="sm">Service Order Number</Text>
+                        {existingSOCount ? (
+                          <Text span size="xs" c="dimmed" fw={400}>
+                            {existingSOCount > 1
+                              ? `Job has ${existingSOCount} existing Service Orders`
+                              : `Job has ${existingSOCount} existing Service Order`}
+                          </Text>
+                        ) : null}
+                      </Group>
+                    }
                     placeholder="e.g. SO-40100-1"
-                    withAsterisk
                     {...form.getInputProps("service_order_number")}
                   />
                 </SimpleGrid>
@@ -240,17 +309,45 @@ export default function NewServiceOrder() {
                   />
                 </SimpleGrid>
                 <SimpleGrid cols={2} mt="md">
-                  <TextInput
-                    label="Service Type"
-                    placeholder="e.g. Warranty, Deficiency"
-                    {...form.getInputProps("service_type")}
-                  />
-                  <TextInput
-                    label="Service By"
-                    placeholder="e.g. Internal, Contractor"
-                    {...form.getInputProps("service_by")}
-                  />
+                  <Stack gap={5}>
+                    <TextInput
+                      label="Service Type"
+                      placeholder="e.g. Warranty, Deficiency"
+                      {...form.getInputProps("service_type")}
+                    />
+                    <TextInput
+                      placeholder="Detail..."
+                      {...form.getInputProps("service_type_detail")}
+                    />
+                  </Stack>
+                  <Stack gap={5}>
+                    <TextInput
+                      label="Service By"
+                      placeholder="e.g. Internal, Contractor"
+                      {...form.getInputProps("service_by")}
+                    />
+                    <TextInput
+                      placeholder="Detail..."
+                      {...form.getInputProps("service_by_detail")}
+                    />
+                  </Stack>
                 </SimpleGrid>
+
+                <Group mt="md">
+                  <Switch
+                    color="violet"
+                    label="Chargeable"
+                    {...form.getInputProps("chargeable", { type: "checkbox" })}
+                  />
+                </Group>
+
+                <Box mt="md">
+                  <CustomRichTextEditor
+                    label="Comments"
+                    content={form.values.comments || ""}
+                    onChange={(html) => form.setFieldValue("comments", html)}
+                  />
+                </Box>
               </Fieldset>
             </Stack>
           </Paper>
@@ -338,15 +435,25 @@ export default function NewServiceOrder() {
           style={{ zIndex: 10 }}
         >
           <Group justify="flex-end">
-            <Button variant="outline" color="red" onClick={() => router.back()}>
+            <Button
+              size="md"
+              variant="outline"
+              style={{
+                background: "linear-gradient(135deg, #FF6B6B 0%, #FF3B3B 100%)",
+                color: "white",
+                border: "none",
+              }}
+              onClick={() => router.back()}
+            >
               Cancel
             </Button>
             <Button
               type="submit"
+              size="md"
               loading={submitMutation.isPending}
               leftSection={<FaSave />}
               style={{
-                background: "linear-gradient(135deg, #8E2DE2 0%, #4A00E0 100%)",
+                background: "linear-gradient(135deg, #6c63ff 0%, #4a00e0 100%)",
                 color: "white",
                 border: "none",
               }}

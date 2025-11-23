@@ -1,0 +1,502 @@
+"use client";
+
+import { useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { useUser } from "@clerk/nextjs";
+import { useForm } from "@mantine/form";
+import { zodResolver } from "@/utils/zodResolver/zodResolver";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { notifications } from "@mantine/notifications";
+import {
+  Container,
+  Button,
+  Group,
+  Stack,
+  TextInput,
+  NumberInput,
+  Select,
+  Text,
+  SimpleGrid,
+  Fieldset,
+  Paper,
+  Loader,
+  Center,
+  ActionIcon,
+  Table,
+  Box,
+  Switch,
+} from "@mantine/core";
+import dayjs from "dayjs";
+import { DateInput } from "@mantine/dates";
+import { FaPlus, FaTrash, FaTools, FaSave } from "react-icons/fa";
+import { useSupabase } from "@/hooks/useSupabase";
+import {
+  ServiceOrderInput,
+  ServiceOrderSchema,
+} from "@/zod/serviceorder.schema";
+import { useJobs } from "@/hooks/useJobs";
+import CustomRichTextEditor from "@/components/RichTextEditor/RichTextEditor";
+
+interface EditServiceOrderProps {
+  serviceOrderId: string;
+}
+
+export default function EditServiceOrder({
+  serviceOrderId,
+}: EditServiceOrderProps) {
+  const { supabase, isAuthenticated } = useSupabase();
+  const { user } = useUser();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  // 1. Fetch Jobs (Reusable Hook)
+  const { data: jobOptions, isLoading: jobsLoading } = useJobs(isAuthenticated);
+
+  // 2. Fetch Installers (Local Query)
+  const { data: installersData, isLoading: installersLoading } = useQuery({
+    queryKey: ["installers-list"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("installers")
+        .select("installer_id, company_name, first_name, last_name")
+        .eq("is_active", true)
+        .order("company_name");
+      if (error) throw error;
+      return data;
+    },
+    enabled: isAuthenticated,
+  });
+
+  const installerOptions = useMemo(() => {
+    return (installersData || []).map((i) => ({
+      value: String(i.installer_id),
+      label: i.company_name || `${i.first_name} ${i.last_name}`,
+    }));
+  }, [installersData]);
+
+  // 3. Fetch Service Order Details
+  const { data: serviceOrderData, isLoading: soLoading } = useQuery({
+    queryKey: ["service_order", serviceOrderId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("service_orders")
+        .select(
+          `
+          *,
+          service_order_parts (*)
+        `
+        )
+        .eq("service_order_id", serviceOrderId)
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    enabled: isAuthenticated,
+  });
+
+  // 4. Form Setup
+  const form = useForm<ServiceOrderInput>({
+    initialValues: {
+      job_id: "",
+      service_order_number: "",
+      due_date: null,
+      installer_id: null,
+      service_type: "",
+      service_type_detail: "",
+      service_by: "",
+      service_by_detail: "",
+      hours_estimated: 0,
+      chargeable: false,
+      comments: "",
+      parts: [],
+    },
+    validate: zodResolver(ServiceOrderSchema),
+  });
+
+  // Populate form when data is loaded
+  useEffect(() => {
+    if (serviceOrderData) {
+      form.setValues({
+        job_id: String(serviceOrderData.job_id),
+        service_order_number: serviceOrderData.service_order_number,
+        due_date: serviceOrderData.due_date
+          ? new Date(serviceOrderData.due_date)
+          : null,
+        installer_id: serviceOrderData.installer_id
+          ? String(serviceOrderData.installer_id)
+          : null,
+        service_type: serviceOrderData.service_type || "",
+        service_type_detail: serviceOrderData.service_type_detail || "",
+        service_by: serviceOrderData.service_by || "",
+        service_by_detail: serviceOrderData.service_by_detail || "",
+        hours_estimated: serviceOrderData.hours_estimated || 0,
+        chargeable: serviceOrderData.chargeable || false,
+        comments: serviceOrderData.comments || "",
+        completed_at: serviceOrderData.completed_at
+          ? new Date(serviceOrderData.completed_at)
+          : null,
+        parts: serviceOrderData.service_order_parts.map((p: any) => ({
+          qty: p.qty,
+          part: p.part,
+          description: p.description || "",
+        })),
+      });
+    }
+  }, [serviceOrderData]);
+
+  // 5. Submit Mutation
+  const submitMutation = useMutation({
+    mutationFn: async (values: ServiceOrderInput) => {
+      if (!user) throw new Error("User not authenticated");
+
+      // A. Update Service Order
+      const { error: soError } = await supabase
+        .from("service_orders")
+        .update({
+          job_id: Number(values.job_id),
+          service_order_number: values.service_order_number,
+          due_date: values.due_date,
+          installer_id: values.installer_id
+            ? Number(values.installer_id)
+            : null,
+          service_type: values.service_type,
+          service_type_detail: values.service_type_detail,
+          service_by: values.service_by,
+          service_by_detail: values.service_by_detail,
+          hours_estimated: values.hours_estimated,
+          chargeable: values.chargeable,
+          comments: values.comments,
+          completed_at: values.completed_at,
+        })
+        .eq("service_order_id", serviceOrderId);
+
+      if (soError) throw new Error(`Update Order Error: ${soError.message}`);
+
+      // B. Update Parts (Delete all and re-insert)
+      // First, delete existing parts
+      const { error: deleteError } = await supabase
+        .from("service_order_parts")
+        .delete()
+        .eq("service_order_id", serviceOrderId);
+
+      if (deleteError)
+        throw new Error(`Delete Parts Error: ${deleteError.message}`);
+
+      // Then insert new parts
+      if (values.parts && values.parts.length > 0) {
+        const partsPayload = values.parts.map((p) => ({
+          service_order_id: Number(serviceOrderId),
+          qty: p.qty,
+          part: p.part,
+          description: p.description || "",
+        }));
+
+        const { error: partsError } = await supabase
+          .from("service_order_parts")
+          .insert(partsPayload);
+
+        if (partsError)
+          throw new Error(`Create Parts Error: ${partsError.message}`);
+      }
+    },
+    onSuccess: () => {
+      notifications.show({
+        title: "Success",
+        message: "Service Order updated successfully.",
+        color: "green",
+      });
+      queryClient.invalidateQueries({ queryKey: ["service_orders_list"] });
+      queryClient.invalidateQueries({
+        queryKey: ["service_order", serviceOrderId],
+      });
+      router.push("/dashboard/serviceorders");
+    },
+    onError: (err: any) => {
+      notifications.show({
+        title: "Error",
+        message: err.message,
+        color: "red",
+      });
+    },
+  });
+
+  const handleSubmit = (values: ServiceOrderInput) => {
+    submitMutation.mutate(values);
+  };
+
+  // Helper to add a part row
+  const addPart = () => {
+    form.insertListItem("parts", { qty: 1, part: "", description: "" });
+  };
+
+  if (jobsLoading || installersLoading || soLoading) {
+    return (
+      <Center h="100vh">
+        <Loader />
+        <Text ml="md">Loading Service Order...</Text>
+      </Center>
+    );
+  }
+
+  return (
+    <Container
+      size="100%"
+      pl={10}
+      w="100%"
+      style={{
+        height: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        paddingRight: 0,
+        background: "linear-gradient(135deg, #DDE6F5 0%, #E7D9F0 100%)",
+      }}
+    >
+      <form
+        onSubmit={form.onSubmit(handleSubmit)}
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          overflowY: "auto",
+          justifyContent: "space-between",
+        }}
+      >
+        <Stack gap="md">
+          {/* HEADER */}
+          <Paper p="md" radius="md" shadow="xs" style={{ background: "#fff" }}>
+            <Group>
+              <FaTools size={24} color="#4A00E0" />
+              <Text fw={700} size="xl" c="#4A00E0">
+                Edit Service Order
+              </Text>
+            </Group>
+          </Paper>
+
+          {/* MAIN DETAILS */}
+          <Paper p="md" radius="md" shadow="xl">
+            <Stack>
+              <Fieldset legend="Job & Identifier" variant="filled" bg="gray.1">
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                  <Select
+                    label="Select Job"
+                    placeholder="Search by Job Number"
+                    data={jobOptions || []}
+                    searchable
+                    withAsterisk
+                    {...form.getInputProps("job_id")}
+                  />
+                  <TextInput
+                    label="Service Order Number"
+                    placeholder="e.g. SO-40100-1"
+                    withAsterisk
+                    {...form.getInputProps("service_order_number")}
+                  />
+                </SimpleGrid>
+              </Fieldset>
+
+              <Fieldset legend="Logistics" variant="filled" bg="gray.1">
+                <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                  <Select
+                    label="Assign Installer"
+                    placeholder="Select Installer"
+                    data={installerOptions}
+                    searchable
+                    clearable
+                    {...form.getInputProps("installer_id")}
+                  />
+                  <DateInput
+                    label="Due Date"
+                    placeholder="YYYY-MM-DD"
+                    clearable
+                    valueFormat="YYYY-MM-DD"
+                    {...form.getInputProps("due_date")}
+                  />
+                  <NumberInput
+                    label="Estimated Hours"
+                    min={0}
+                    {...form.getInputProps("hours_estimated")}
+                  />
+                </SimpleGrid>
+                <SimpleGrid cols={2} mt="md">
+                  <Stack gap={5}>
+                    <TextInput
+                      label="Service Type"
+                      placeholder="e.g. Warranty, Deficiency"
+                      {...form.getInputProps("service_type")}
+                    />
+                    <TextInput
+                      placeholder="Detail..."
+                      {...form.getInputProps("service_type_detail")}
+                    />
+                  </Stack>
+                  <Stack gap={5}>
+                    <TextInput
+                      label="Service By"
+                      placeholder="e.g. Internal, Contractor"
+                      {...form.getInputProps("service_by")}
+                    />
+                    <TextInput
+                      placeholder="Detail..."
+                      {...form.getInputProps("service_by_detail")}
+                    />
+                  </Stack>
+                </SimpleGrid>
+
+                <Group mt="md">
+                  <Switch
+                    color="violet"
+                    label="Chargeable"
+                    {...form.getInputProps("chargeable", { type: "checkbox" })}
+                  />
+                </Group>
+
+                <Box mt="md">
+                  <CustomRichTextEditor
+                    label="Comments"
+                    content={form.values.comments || ""}
+                    onChange={(html) => form.setFieldValue("comments", html)}
+                  />
+                </Box>
+
+                <Group mt="md">
+                  <Switch
+                    label="Mark as Completed"
+                    size="md"
+                    color="violet"
+                    checked={!!form.values.completed_at}
+                    onChange={(event) => {
+                      const isChecked = event.currentTarget.checked;
+                      form.setFieldValue(
+                        "completed_at",
+                        isChecked ? new Date() : null
+                      );
+                    }}
+                  />
+                  {form.values.completed_at && (
+                    <Text size="sm" c="dimmed">
+                      Completed on:{" "}
+                      {dayjs(form.values.completed_at).format(
+                        "YYYY-MM-DD HH:mm"
+                      )}
+                    </Text>
+                  )}
+                </Group>
+              </Fieldset>
+            </Stack>
+          </Paper>
+
+          {/* PARTS TABLE */}
+          <Paper p="md" radius="md" shadow="xl">
+            <Group justify="space-between" mb="md">
+              <Text fw={600}>Required Parts</Text>
+              <Button
+                variant="light"
+                size="xs"
+                leftSection={<FaPlus />}
+                onClick={addPart}
+                color="blue"
+              >
+                Add Part
+              </Button>
+            </Group>
+
+            {form.values.parts && form.values.parts.length > 0 ? (
+              <Table withTableBorder withColumnBorders>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th w={80}>Qty</Table.Th>
+                    <Table.Th>Part Name</Table.Th>
+                    <Table.Th>Description</Table.Th>
+                    <Table.Th w={50} />
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {form.values.parts.map((_, index) => (
+                    <Table.Tr key={index}>
+                      <Table.Td>
+                        <NumberInput
+                          min={1}
+                          hideControls
+                          {...form.getInputProps(`parts.${index}.qty`)}
+                        />
+                      </Table.Td>
+                      <Table.Td>
+                        <TextInput
+                          placeholder="Part Name"
+                          {...form.getInputProps(`parts.${index}.part`)}
+                        />
+                      </Table.Td>
+                      <Table.Td>
+                        <TextInput
+                          placeholder="Details..."
+                          {...form.getInputProps(`parts.${index}.description`)}
+                        />
+                      </Table.Td>
+                      <Table.Td>
+                        <ActionIcon
+                          color="red"
+                          variant="subtle"
+                          onClick={() => form.removeListItem("parts", index)}
+                        >
+                          <FaTrash size={14} />
+                        </ActionIcon>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            ) : (
+              <Center p="lg" bg="gray.0" style={{ borderRadius: 8 }}>
+                <Text c="dimmed" size="sm">
+                  No parts added. Click "Add Part" to list required items.
+                </Text>
+              </Center>
+            )}
+          </Paper>
+
+          {/* Padding for sticky footer */}
+          <Box h={80} />
+        </Stack>
+
+        {/* STICKY FOOTER */}
+        <Paper
+          withBorder
+          p="md"
+          radius="md"
+          pos="sticky"
+          bottom={0}
+          style={{ zIndex: 10 }}
+        >
+          <Group justify="flex-end">
+            <Button
+              size="md"
+              variant="outline"
+              style={{
+                background: "linear-gradient(135deg, #FF6B6B 0%, #FF3B3B 100%)",
+                color: "white",
+                border: "none",
+              }}
+              onClick={() => router.back()}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="md"
+              loading={submitMutation.isPending}
+              leftSection={<FaSave />}
+              style={{
+                background: "linear-gradient(135deg, #6c63ff 0%, #4a00e0 100%)",
+                color: "white",
+                border: "none",
+              }}
+            >
+              Save Changes
+            </Button>
+          </Group>
+        </Paper>
+      </form>
+    </Container>
+  );
+}
