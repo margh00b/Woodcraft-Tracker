@@ -39,7 +39,7 @@ import { FaSearch, FaCalendarAlt, FaBoxOpen, FaCheck } from "react-icons/fa";
 import { useSupabase } from "@/hooks/useSupabase";
 import dayjs from "dayjs";
 import { notifications } from "@mantine/notifications";
-import { usePlantTable } from "@/hooks/usePlantTable";
+import { usePlantWrapTable } from "@/hooks/usePlantWrapTable";
 import { Views } from "@/types/db";
 type PlantTableView = Views<"plant_table_view">;
 export default function PlantTableWrap() {
@@ -61,14 +61,19 @@ export default function PlantTableWrap() {
     null,
   ]);
 
-  const { data, isLoading, isError, error } = usePlantTable({
+  const {
+    data: wrapData,
+    isLoading,
+    isError,
+    error,
+  } = usePlantWrapTable({
     pagination,
     columnFilters: activeFilters,
     sorting,
   });
-
-  const tableData = (data?.data as unknown as PlantTableView[]) || [];
-  const totalCount = data?.count || 0;
+  const data = wrapData?.data.filter((item) => item.wrap_date !== null);
+  const tableData = (data as unknown as PlantTableView[]) || [];
+  const totalCount = data?.length || 0;
   const pageCount = Math.ceil(totalCount / pagination.pageSize);
 
   const toggleWrapMutation = useMutation({
