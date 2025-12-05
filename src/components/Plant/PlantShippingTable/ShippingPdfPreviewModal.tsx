@@ -1,6 +1,6 @@
 "use client";
 
-import { Modal, Loader, Center, Text } from "@mantine/core";
+import { Modal, Loader, Center, Text, rem } from "@mantine/core";
 import dynamic from "next/dynamic";
 import { Views } from "@/types/db";
 import { PlantShippingSchedulePdf } from "@/documents/PlantShippingSchedulePdf";
