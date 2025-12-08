@@ -26,7 +26,9 @@ export function usePlantShippingTable({
       let query = supabase
         .from("plant_table_view")
         .select("*", { count: "exact" })
-        .not("ship_schedule", "is", null);
+        .not("ship_schedule", "is", null)
+        .not("has_shipped", "is", true)
+        .is("installation_completed", null);
 
       columnFilters.forEach((filter) => {
         const { id, value } = filter;
