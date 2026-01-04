@@ -30,6 +30,7 @@ import {
   rem,
 } from "@mantine/core";
 import {
+  FaPrint,
   FaSearch,
   FaSort,
   FaSortDown,
@@ -45,6 +46,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useSiteVisitsTable } from "@/hooks/useSiteVisitsTable";
 import SiteVisitModal from "./SiteVisitModal/SiteVisitModal";
 import { linearGradients, colors, gradients } from "@/theme";
+import SiteVisitsPdfModal from "./SiteVisitsPdfModal/SiteVisitsPdfModal";
+import SingleSiteVisitPdfModal from "./SingleSiteVisitPdfModal/SingleSiteVisitPdfModal";
 
 export default function SiteVisits() {
   const permissions = usePermissions();
@@ -60,8 +63,22 @@ export default function SiteVisits() {
     useDisclosure(false);
   const [selectedVisit, setSelectedVisit] = useState<any>(null);
 
+  const [printModalOpened, { open: openPrintModal, close: closePrintModal }] =
+    useDisclosure(false);
+
   const { data, isLoading } = useSiteVisitsTable({
     pagination,
+    columnFilters: activeFilters,
+    sorting,
+  });
+
+  const { data: printData, isLoading: isPrintLoading } = useSiteVisitsTable({
+    pagination: { pageIndex: 0, pageSize: 0 },
+    columnFilters: activeFilters,
+    sorting,
+  });
+  const { data: allDataForPrint } = useSiteVisitsTable({
+    pagination: { pageIndex: 0, pageSize: 10000 },
     columnFilters: activeFilters,
     sorting,
   });
@@ -133,18 +150,30 @@ export default function SiteVisits() {
       }),
       columnHelper.display({
         id: "actions",
-        size: 60,
+        size: 90,
         cell: (info) => (
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleEdit(info.row.original);
-            }}
-          >
-            <FaPen size={14} />
-          </ActionIcon>
+          <Group gap={10}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              onClick={(e) => {
+                e.stopPropagation();
+                handlePrintSingle(info.row.original);
+              }}
+            >
+              <FaPrint size={14} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleEdit(info.row.original);
+              }}
+            >
+              <FaPen size={14} />
+            </ActionIcon>
+          </Group>
         ),
       }),
     ],
@@ -174,6 +203,17 @@ export default function SiteVisits() {
     openModal();
   };
 
+  const [
+    printSingleModalOpened,
+    { open: openPrintSingleModal, close: closePrintSingleModal },
+  ] = useDisclosure(false);
+  const [selectedPrintVisit, setSelectedPrintVisit] = useState<any>(null);
+
+  const handlePrintSingle = (visit: any) => {
+    setSelectedPrintVisit(visit);
+    openPrintSingleModal();
+  };
+
   const setFilterValue = (id: string, value: any) => {
     setColumnFilters((prev) => {
       const existing = prev.filter((f) => f.id !== id);
@@ -196,6 +236,9 @@ export default function SiteVisits() {
     setActiveFilters([]);
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   };
+
+  const dateRangeFilter = activeFilters.find((f) => f.id === "visit_date")
+    ?.value as [Date | null, Date | null] | undefined;
 
   return (
     <Box
@@ -221,16 +264,26 @@ export default function SiteVisits() {
             </Text>
           </Stack>
         </Group>
-        <Button
-          leftSection={<FaPlus size={14} />}
-          onClick={handleCreate}
-          style={{
-            background: linearGradients.primary,
-            border: "none",
-          }}
-        >
-          Log Site Visit
-        </Button>
+        <Group>
+          <Button
+            leftSection={<FaPrint size={14} />}
+            variant="outline"
+            color="violet"
+            onClick={openPrintModal}
+          >
+            Print List
+          </Button>
+          <Button
+            leftSection={<FaPlus size={14} />}
+            onClick={handleCreate}
+            style={{
+              background: linearGradients.primary,
+              border: "none",
+            }}
+          >
+            Log Site Visit
+          </Button>
+        </Group>
       </Group>
 
       <Accordion variant="contained" radius="md" mb="md">
@@ -389,6 +442,17 @@ export default function SiteVisits() {
         opened={modalOpened}
         onClose={closeModal}
         visit={selectedVisit}
+      />
+      <SiteVisitsPdfModal
+        opened={printModalOpened}
+        onClose={closePrintModal}
+        data={allDataForPrint?.data || []}
+        dateRange={dateRangeFilter || [null, null]}
+      />
+      <SingleSiteVisitPdfModal
+        opened={printSingleModalOpened}
+        onClose={closePrintSingleModal}
+        data={selectedPrintVisit}
       />
     </Box>
   );
