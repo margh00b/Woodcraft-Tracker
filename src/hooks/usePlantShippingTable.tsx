@@ -65,7 +65,7 @@ export function usePlantShippingTable({
     queryKey: ["plant_shipping_table", pagination, columnFilters, sorting],
     queryFn: async () => {
       let dateQuery = supabase
-        .from("plant_table_view")
+        .from("plant_shipping_view")
         .select("ship_schedule")
         .not("ship_schedule", "is", null);
 
@@ -86,7 +86,7 @@ export function usePlantShippingTable({
       }
 
       let jobQuery = supabase
-        .from("plant_table_view")
+        .from("plant_shipping_view")
         .select("*")
         .in("ship_schedule", targetDates)
         .not("ship_schedule", "is", null)

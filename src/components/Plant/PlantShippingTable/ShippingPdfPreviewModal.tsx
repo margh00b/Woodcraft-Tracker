@@ -25,7 +25,7 @@ const PDFViewer = dynamic(
 interface ShippingPdfPreviewModalProps {
   opened: boolean;
   onClose: () => void;
-  data: Views<"plant_table_view">[];
+  data: Views<"plant_shipping_view">[];
   dateRange: [Date | null, Date | null];
 }
 

@@ -9,12 +9,15 @@ export type JoinedCabinet = Tables<"cabinets"> & {
   colors: { Name: string } | null;
 };
 
-export type ShippingReportJob = Tables<"jobs"> & {
+export type WrapScheduleJob = Tables<"jobs"> & {
   sales_orders: Tables<"sales_orders"> & {
     cabinet: JoinedCabinet | null;
   };
   production_schedule: Tables<"production_schedule">;
   installation: Tables<"installation">;
+  is_canopy_required?: boolean | null;
+  is_woodtop_required?: boolean | null;
+  is_custom_cab_required?: boolean | null;
 };
 
 const ITEMS_PER_PAGE = 45;
@@ -85,14 +88,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#f8f9fa",
   },
 
-  colPlace: { width: "6%", alignItems: "center" },
-  colJob: { width: "8%" },
+  colJob: { width: "10%" },
   colCust: { width: "14%" },
-  colAddr: { width: "18%" },
+  colAddr: { width: "14%" },
+  colReq: { width: "6%", alignItems: "center" },
   colBox: { width: "3%", alignItems: "center" },
-  colDoor: { width: "15%" },
+  colDoor: { width: "14%" },
   colSpec: { width: "6%" },
-  colColor: { width: "10%" },
+  colColor: { width: "9%" },
   colCheck: { width: "4%", alignItems: "center" },
 
   headerText: { fontSize: 8, fontWeight: "bold", textAlign: "center" },
@@ -132,6 +135,10 @@ const styles = StyleSheet.create({
     borderTopColor: "#000",
   },
   totalText: { fontSize: 9, fontWeight: "bold" },
+  reqTag: {
+    fontSize: 5,
+    backgroundColor: "#fffb00ff",
+  },
 });
 
 const Checkbox = ({ checked }: { checked: boolean }) => (
@@ -147,9 +154,6 @@ const safeGet = (data: any) => {
 
 const ColumnHeaders = () => (
   <View style={styles.tableHeader}>
-    <View style={[styles.headerCellBase, styles.colPlace]}>
-      <Text style={styles.headerText}>Placement</Text>
-    </View>
     <View style={[styles.headerCellBase, styles.colJob]}>
       <Text style={styles.headerText}>Job #</Text>
     </View>
@@ -183,10 +187,16 @@ const ColumnHeaders = () => (
     <View style={[styles.headerCellBase, styles.colCheck]}>
       <Text style={styles.headerText}>P/S</Text>
     </View>
-    <View
-      style={[styles.headerCellBase, styles.colCheck, { borderRightWidth: 0 }]}
-    >
+    <View style={[styles.headerCellBase, styles.colCheck]}>
       <Text style={styles.headerText}>A</Text>
+    </View>
+    <View style={[styles.headerCellBase, styles.colCheck]}>
+      <Text style={styles.headerText}>W</Text>
+    </View>
+    <View
+      style={[styles.headerCellBase, styles.colReq, { borderRightWidth: 0 }]}
+    >
+      <Text style={styles.headerText}>Req</Text>
     </View>
   </View>
 );
@@ -196,7 +206,7 @@ export const WrapSchedulePdf = ({
   startDate,
   endDate,
 }: {
-  data: ShippingReportJob[];
+  data: WrapScheduleJob[];
   startDate: Date | null;
   endDate: Date | null;
 }) => {
@@ -207,7 +217,7 @@ export const WrapSchedulePdf = ({
     if (!acc[dateKey]) acc[dateKey] = [];
     acc[dateKey].push(job);
     return acc;
-  }, {} as Record<string, ShippingReportJob[]>);
+  }, {} as Record<string, WrapScheduleJob[]>);
 
   const sortedDates = Object.keys(grouped).sort((a, b) => {
     if (a === "No Date") return 1;
@@ -279,9 +289,6 @@ export const WrapSchedulePdf = ({
 
       currentPage.push(
         <View style={styles.tableRow} key={job.id} wrap={false}>
-          <View style={[styles.cellBase, styles.colPlace]}>
-            <Checkbox checked={Boolean(ps?.placement_date)} />
-          </View>
           <View style={[styles.cellBase, styles.colJob]}>
             <Text style={styles.cellText}>{jobNum}</Text>
           </View>
@@ -310,18 +317,50 @@ export const WrapSchedulePdf = ({
             <Checkbox checked={Boolean(ps?.doors_completed_actual)} />
           </View>
           <View style={[styles.cellBase, styles.colCheck]}>
-            <Checkbox checked={Boolean(ps?.cut_finish_completed_actual)} />
+            <Checkbox checked={Boolean(ps?.panel_completed_actual)} />
           </View>
           <View style={[styles.cellBase, styles.colCheck]}>
             <Checkbox checked={Boolean(ps?.custom_finish_completed_actual)} />
           </View>
           <View style={[styles.cellBase, styles.colCheck]}>
-            <Checkbox checked={Boolean(ps?.paint_completed_actual)} />
+            <Checkbox
+              checked={(() => {
+                const doors = !!ps?.paint_doors_completed_actual;
+                if (!job.is_canopy_required && !job.is_custom_cab_required) {
+                  return doors;
+                }
+                const canopy =
+                  !job.is_canopy_required ||
+                  !!ps?.paint_canopy_completed_actual;
+                const custom =
+                  !job.is_custom_cab_required ||
+                  !!ps?.paint_cust_cab_completed_actual;
+                return doors && canopy && custom;
+              })()}
+            />
+          </View>
+          <View style={[styles.cellBase, styles.colCheck]}>
+            <Checkbox checked={Boolean(ps?.assembly_completed_actual)} />
+          </View>
+          <View style={[styles.cellBase, styles.colCheck]}>
+            <Checkbox checked={Boolean(job.installation?.wrap_completed)} />
           </View>
           <View
-            style={[styles.cellBase, styles.colCheck, { borderRightWidth: 0 }]}
+            style={[styles.cellBase, styles.colReq, { borderRightWidth: 0 }]}
           >
-            <Checkbox checked={Boolean(ps?.assembly_completed_actual)} />
+            {(job.is_canopy_required ||
+              job.is_woodtop_required ||
+              job.is_custom_cab_required) && (
+              <Text style={styles.reqTag}>
+                {[
+                  job.is_canopy_required && "CNPY",
+                  job.is_woodtop_required && "WT",
+                  job.is_custom_cab_required && "CUST",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </Text>
+            )}
           </View>
         </View>
       );
