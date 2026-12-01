@@ -1,7 +1,3 @@
 export const getWebAPIUrl = () => {
-  if (__DEV__) {
-    return process.env.EXPO_PUBLIC_TEST_IP;
-  }
-
-  return "https://core.woodcraftkc.com";
+  return process.env.EXPO_PUBLIC_API_URL || "https://core.woodcraftkc.com";
 };

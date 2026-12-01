@@ -1,3 +1,4 @@
+import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -214,42 +215,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
         throw new Error(result.error || "Email could not be sent.");
       }
 
-      Alert.alert("Success", "Markout email has been resent successfully.");
-    } catch (error) {
-      Alert.alert("Email Failed", getErrorMessage(error));
-
-      console.error("Markout email resend failed:", error);
-    } finally {
-      setIsSendingEmail(false);
-    }
-  };
-  const handleUpdate = async () => {
-    if (isSubmitting || isUploading) return;
-
-    if (!selectedJob || !parsedReportId) {
-      Alert.alert("Error", "Missing job or markout context.");
-      return;
-    }
-
-    if (photos.length === 0) {
-      Alert.alert("Photos Required", "A markout must have at least one photo.");
-      return;
-    }
-
-    const newPhotos = photos.filter((p) => p.isNew);
-    setIsSubmitting(true);
-    let activeSubmissionId: string | null = null;
-
-    try {
-      let formattedNewAttachments: any[] = [];
-
-      if (newPhotos.length > 0) {
-        const { submissionId, attachments } = await uploadPhotos(
-          selectedJob.id,
-          "Markout",
-          newPhotos.map((p) => ({ ...p, tag: "Markout" })),
-          { defaultTag: "Markout", category: "Markout" },
-        );
+      showSuccessAndGoBack(router, `Markout #${parsedReportId} was successfully updated.`);
 
         activeSubmissionId = submissionId;
 

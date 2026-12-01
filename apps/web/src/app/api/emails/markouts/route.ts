@@ -4,13 +4,48 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createMarkoutShareToken } from "@/lib/markout-share";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
+const ALLOWED_ORIGINS = [
+  "http://localhost:8081",
+  "https://core.woodcraftkc.com",
+];
 
+function getCorsHeaders(origin: string | null) {
+  const headers = new Headers();
+
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    headers.set("Access-Control-Max-Age", "86400");
+    headers.set("Vary", "Origin");
+  }
+
+  return headers;
+}
+
+export async function OPTIONS(request: Request) {
+  const origin = request.headers.get("origin");
+  const headers = getCorsHeaders(origin);
+
+  if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
+    return new Response(null, { status: 403 });
+  }
+
+  return new Response(null, {
+    status: 204,
+    headers,
+  });
+}
 export async function POST(request: Request) {
+  const corsHeaders = getCorsHeaders(request.headers.get("origin"));
   try {
     const authorization = request.headers.get("Authorization");
 
     if (!authorization?.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers: corsHeaders },
+      );
     }
 
     const accessToken = authorization.slice(7);
@@ -24,7 +59,7 @@ export async function POST(request: Request) {
     if (authError || !user) {
       return NextResponse.json(
         { error: "Invalid or expired session" },
-        { status: 401 },
+        { status: 401, headers: corsHeaders },
       );
     }
     const role = user.app_metadata?.role;
@@ -32,7 +67,7 @@ export async function POST(request: Request) {
     if (!["admin", "installer", "markouts"].includes(role)) {
       return NextResponse.json(
         { error: "You are not authorized to share markout reports." },
-        { status: 403 },
+        { status: 403, headers: corsHeaders },
       );
     }
     const body = await request.json();
@@ -45,7 +80,7 @@ export async function POST(request: Request) {
     if (!Number.isSafeInteger(markoutId) || markoutId <= 0) {
       return NextResponse.json(
         { error: "Invalid markout ID" },
-        { status: 400 },
+        { status: 400, headers: corsHeaders },
       );
     }
 
@@ -57,7 +92,10 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (markoutError || !markout) {
-      return NextResponse.json({ error: "Markout not found" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Markout not found" },
+        { status: 404, headers: corsHeaders },
+      );
     }
 
     const { data: job, error: jobError } = await supabase
@@ -71,7 +109,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         { error: "Associated job or sales order not found" },
-        { status: 404 },
+        { status: 404, headers: corsHeaders },
       );
     }
 
@@ -88,7 +126,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         { error: "Associated sales order not found" },
-        { status: 404 },
+        { status: 404, headers: corsHeaders },
       );
     }
 
@@ -97,7 +135,7 @@ export async function POST(request: Request) {
     if (!designerUsername) {
       return NextResponse.json(
         { error: "The associated sales order has no designer assigned." },
-        { status: 400 },
+        { status: 400, headers: corsHeaders },
       );
     }
 
@@ -120,7 +158,7 @@ export async function POST(request: Request) {
 
         return NextResponse.json(
           { error: "Unable to retrieve the designer's email." },
-          { status: 500 },
+          { status: 500, headers: corsHeaders },
         );
       }
 
@@ -156,7 +194,7 @@ export async function POST(request: Request) {
         {
           error: `No Outlook email found for designer "${designerUsername}".`,
         },
-        { status: 400 },
+        { status: 400, headers: corsHeaders },
       );
     }
     const address = [
@@ -381,21 +419,24 @@ export async function POST(request: Request) {
         {
           error: emailError.message,
         },
-        { status: 502 },
+        { status: 502, headers: corsHeaders },
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      expiresAt,
-      emailId: data?.id,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        expiresAt,
+        emailId: data?.id,
+      },
+      { headers: corsHeaders },
+    );
   } catch (error) {
     console.error("Markout sharing error:", error);
 
     return NextResponse.json(
       { error: "Unable to create or send the markout share link." },
-      { status: 500 },
+      { status: 500, headers: corsHeaders },
     );
   }
 }
