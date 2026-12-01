@@ -75,6 +75,15 @@ const styles = StyleSheet.create({
   },
   photo: { width: "100%", height: 145, objectFit: "contain" },
   caption: { fontSize: 7, color: "#536174", marginTop: 4 },
+  areaCard: { borderWidth: 1, borderColor: "#dce2e9", borderRadius: 3, padding: 9, marginBottom: 9 },
+  areaHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 7 },
+  areaTitle: { fontSize: 10, fontFamily: "Helvetica-Bold", color: "#344256" },
+  status: { fontSize: 7, fontFamily: "Helvetica-Bold", color: "#536174" },
+  note: { padding: 8, backgroundColor: "#f7f9fc", borderWidth: 0.5, borderColor: "#e1e6ed" },
+  photoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  photoCard: { width: "31%", borderWidth: 1, borderColor: "#dce2e9", padding: 5, marginBottom: 8 },
+  photoImage: { width: "100%", height: 135, objectFit: "contain" },
+  photoCaption: { fontSize: 7, color: "#536174", marginTop: 4 },
   footer: {
     position: "absolute",
     bottom: 18,
@@ -88,23 +97,27 @@ const styles = StyleSheet.create({
   },
 });
 
-function labelFor(key: string) {
-  return key
-    .replace(/([A-Z])/g, " $1")
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+function InspectionArea({ area, index }: { area: unknown; index: number }) {
+  if (!area || typeof area !== "object" || Array.isArray(area)) return null;
+  const item = area as Record<string, unknown>;
+  const name = typeof item.name === "string" && item.name.trim() ? item.name : `Inspection Area ${index + 1}`;
+  const notApplicable = item.is_na === true;
+  const notes = typeof item.notes === "string" ? item.notes.trim() : "";
+  return (
+    <View style={styles.areaCard} wrap={false}>
+      <View style={styles.areaHeader}>
+        <Text style={styles.areaTitle}>{name}</Text>
+        <Text style={styles.status}>{notApplicable ? "NOT APPLICABLE" : "INSPECTED"}</Text>
+      </View>
+      {notApplicable ? <Text>This area was marked as not applicable.</Text> : (
+        <View style={styles.note}>
+          <Text style={styles.metaLabel}>INSPECTION NOTES</Text>
+          <Text>{notes || "No notes recorded."}</Text>
+        </View>
+      )}
+    </View>
+  );
 }
-
-function valueFor(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.map(valueFor).join(", ") || "—";
-  if (typeof value === "object") return JSON.stringify(value, null, 2);
-  return String(value);
-}
-
 export function InspectionReportPdf({
   report,
   attachments,
@@ -148,28 +161,20 @@ export function InspectionReportPdf({
         </View>
 
         <View>
-          <Text style={styles.sectionTitle}>Inspection details</Text>
-          {Object.entries(report.details ?? {}).map(([key, value]) => (
-            <View key={key} style={styles.row} wrap={false}>
-              <Text style={styles.label}>{labelFor(key)}</Text>
-              <Text style={styles.value}>{valueFor(value)}</Text>
-            </View>
-          ))}
-          {Object.keys(report.details ?? {}).length === 0 && (
-            <Text>No additional details recorded.</Text>
-          )}
+          <Text style={styles.sectionTitle}>Inspection Areas</Text>
+          {Array.isArray(report.details?.areas) && report.details.areas.length > 0 ? (
+            report.details.areas.map((area, index) => <InspectionArea key={index} area={area} index={index} />)
+          ) : <Text>No inspection areas were recorded.</Text>}
         </View>
 
         {imageAttachments.length > 0 && (
-          <View style={{ marginTop: 18 }}>
-            <Text style={styles.sectionTitle}>Photos</Text>
-            <View style={styles.photos}>
+          <View style={{ marginTop: 14 }}>
+            <Text style={styles.sectionTitle}>Inspection Photos</Text>
+            <View style={styles.photoGrid}>
               {imageAttachments.map((file) => (
-                <View key={file.id} style={styles.photoItem} wrap={false}>
-                  <Image src={file.signedUrl} style={styles.photo} />
-                  <Text style={styles.caption}>
-                    {file.file_tag || file.file_name}
-                  </Text>
+                <View key={file.id} style={styles.photoCard} wrap={false}>
+                  <Image src={file.signedUrl} style={styles.photoImage} />
+                  <Text style={styles.photoCaption}>{file.file_tag || file.file_name}</Text>
                 </View>
               ))}
             </View>

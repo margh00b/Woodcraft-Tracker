@@ -54,7 +54,7 @@ type InsiteReportModalProps = {
   onClose: () => void;
   children?: ReactNode;
   pdfDocument?: ReactElement | null;
-  detailsVariant?: "default" | "installation" | "flha";
+  detailsVariant?: "default" | "installation" | "flha" | "inspection";
   showAttachments?: boolean;
 };
 

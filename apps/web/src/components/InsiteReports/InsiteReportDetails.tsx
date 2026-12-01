@@ -19,7 +19,7 @@ import {
 } from "@/utils/installationReportUtils";
 
 type RecordValue = Record<string, unknown>;
-type DetailsVariant = "default" | "installation" | "flha";
+type DetailsVariant = "default" | "installation" | "flha" | "inspection";
 
 function isRecord(value: unknown): value is RecordValue {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -295,6 +295,36 @@ function InstallationDetails({ details }: { details: RecordValue }) {
 }
 
 
+function InspectionDetails({ details }: { details: RecordValue }) {
+  const areas = Array.isArray(details.areas) ? details.areas : [];
+  if (!areas.length) return <Text size="sm" c="dimmed" py="md">No inspection areas were recorded.</Text>;
+  return (
+    <Stack gap="md">
+      {areas.map((area, index) => {
+        if (!isRecord(area)) return null;
+        const name = typeof area.name === "string" && area.name.trim() ? area.name : `Inspection Area ${index + 1}`;
+        const notApplicable = area.is_na === true;
+        const notes = typeof area.notes === "string" ? area.notes.trim() : "";
+        const additionalEntries = Object.entries(area).filter(([key, value]) => !["id", "name", "is_na", "notes"].includes(key) && !isEmpty(value));
+        return (
+          <Paper key={`${name}-${index}`} withBorder radius="md" p="md">
+            <Group justify="space-between" align="center" mb={notApplicable ? 0 : "sm"}>
+              <Title order={5}>{name}</Title>
+              <Badge color={notApplicable ? "gray" : "green"} variant="light" radius="sm">{notApplicable ? "Not Applicable" : "Inspected"}</Badge>
+            </Group>
+            {notApplicable ? <Text size="sm" c="dimmed" mt="xs">This area was marked as not applicable.</Text> : <>
+              <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={5}>Inspection Notes</Text>
+              <Paper radius="sm" p="sm" bg="var(--mantine-color-default-hover)">
+                <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>{notes || "No notes recorded."}</Text>
+              </Paper>
+              {additionalEntries.length > 0 && <Box mt="sm"><KeyValueTable entries={additionalEntries} /></Box>}
+            </>}
+          </Paper>
+        );
+      })}
+    </Stack>
+  );
+}
 function FlhaDetails({ details }: { details: RecordValue }) {
   const notes = details.notes;
   const acknowledgement = details.acknowledgement === true;
@@ -383,6 +413,10 @@ export default function InsiteReportDetails({
 
   if (variant === "flha") {
     return <FlhaDetails details={details ?? {}} />;
+  }
+
+  if (variant === "inspection") {
+    return <InspectionDetails details={details ?? {}} />;
   }
 
   const entries = Object.entries(details ?? {}).filter(
