@@ -27,7 +27,7 @@
       "shortName": "Insite",
       "themeColor": "#5141A5",
       "backgroundColor": "#F1F1F7",
-      "display": "standalone"
+      "display": "fullscreen"
     },
     "plugins": ["expo-router", "expo-secure-store", "expo-status-bar"],
     "extra": {
