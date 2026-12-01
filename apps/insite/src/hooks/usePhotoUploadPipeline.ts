@@ -11,7 +11,6 @@ import {
   uploadTasksConcurrently,
 } from "@/utils/submissionRecovery";
 import type { PhotoInfo, AttachmentPayload } from "@/types/markout";
-import { getSafeExtension } from "@/utils/installReports/photos";
 import { Platform } from "react-native";
 
 export type UploadablePhoto = PhotoInfo & {
@@ -50,7 +49,8 @@ export function usePhotoUploadPipeline() {
 
       const tasks = photos.map((photo, index) => {
         const tag = photo.tag || defaultTag;
-        const extension = getSafeExtension(photo.mimeType);
+        // Every image is re-encoded as JPEG below, regardless of its source type.
+        const extension = "jpg";
         const cleanTag =
           tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
         const fileName = `${filePrefix}_${cleanTag}_${submissionId}_${index}.${extension}`;
