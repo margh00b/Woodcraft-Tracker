@@ -21,6 +21,7 @@ export default function SignInScreen() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
@@ -32,8 +33,10 @@ export default function SignInScreen() {
   const onSignInPress = async () => {
     const normalizedUsername = username.trim().toLowerCase();
 
+    setErrorMessage("");
+
     if (!normalizedUsername || !password) {
-      Alert.alert("Sign In", "Enter your username and password.");
+      setErrorMessage("Enter your username and password.");
       return;
     }
 
@@ -46,16 +49,13 @@ export default function SignInScreen() {
       });
 
       if (error) {
-        Alert.alert("Authentication Failed", error.message);
+        setErrorMessage("Incorrect username or password.");
         return;
       }
 
       router.replace("/");
     } catch (error: any) {
-      Alert.alert(
-        "Authentication Failed",
-        error?.message || "Unable to sign in.",
-      );
+      setErrorMessage(error?.message || "Unable to sign in. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -145,7 +145,10 @@ export default function SignInScreen() {
                 value={username}
                 placeholder="Enter your username"
                 placeholderTextColor="#A1A1B5"
-                onChangeText={setUsername}
+                onChangeText={(value) => {
+                  setUsername(value);
+                  setErrorMessage("");
+                }}
                 className="flex-1 text-sm text-[#17152D] h-full"
                 returnKeyType="next"
               />
@@ -168,7 +171,10 @@ export default function SignInScreen() {
                 placeholderTextColor="#A1A1B5"
                 secureTextEntry={!showPassword}
                 autoComplete="current-password"
-                onChangeText={setPassword}
+                onChangeText={(value) => {
+                  setPassword(value);
+                  setErrorMessage("");
+                }}
                 onSubmitEditing={onSignInPress}
                 className="flex-1 text-sm text-[#17152D] h-full"
                 returnKeyType="go"
@@ -183,7 +189,13 @@ export default function SignInScreen() {
                 </Text>
               </Pressable>
             </View>
-
+            {errorMessage ? (
+              <View className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-5 flex-row items-center">
+                <Text className="text-red-600 text-xs font-semibold flex-1">
+                  {errorMessage}
+                </Text>
+              </View>
+            ) : null}
             <Pressable
               onPress={onSignInPress}
               disabled={isBusy}
