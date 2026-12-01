@@ -6,7 +6,8 @@ import { createMarkoutShareToken } from "@/lib/markout-share";
 const resend = new Resend(process.env.RESEND_API_KEY);
 const ALLOWED_ORIGINS = [
   "http://localhost:8081",
-  "https://core.woodcraftkc.com",
+  "https://insite-pwa-one.vercel.app",
+  "https://insite.woodcraftkc.com",
 ];
 
 function getCorsHeaders(origin: string | null) {
