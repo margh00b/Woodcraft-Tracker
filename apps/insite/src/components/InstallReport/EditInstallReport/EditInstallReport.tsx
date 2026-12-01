@@ -1,3 +1,4 @@
+import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -562,11 +563,7 @@ export default function EditInstallReport({
 
       invalidateFormDetailsCache(selectedJob.id, "install_reports");
 
-      Alert.alert(
-        "Success",
-        `Installation report #${parsedReportId} was successfully updated.`,
-        [{ text: "OK", onPress: () => router.back() }],
-      );
+      showSuccessAndGoBack(router, `Installation report #${parsedReportId} was successfully updated.`);
     } catch (error) {
       Alert.alert("Update Failed", getErrorMessage(error));
     } finally {

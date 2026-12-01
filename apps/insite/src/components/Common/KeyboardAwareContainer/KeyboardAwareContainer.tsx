@@ -11,7 +11,6 @@ import {
   ScrollView,
   Platform,
   KeyboardAvoidingView,
-  Pressable,
   Keyboard,
   ScrollViewProps,
   findNodeHandle,
@@ -85,7 +84,7 @@ export const KeyboardAwareContainer = forwardRef<
       return () => subscription.remove();
     }, [enabled]);
     useEffect(() => {
-      if (Platform.OS !== "web") return;
+      if (Platform.OS !== "web" || !enabled) return;
 
       const scrollFocusedInput = () => {
         const activeElement = document.activeElement;
@@ -130,7 +129,7 @@ export const KeyboardAwareContainer = forwardRef<
         viewport?.removeEventListener("resize", scrollFocusedInput);
         viewport?.removeEventListener("scroll", scrollFocusedInput);
       };
-    }, []);
+    }, [enabled]);
     return (
       <View style={{ flex: 1 }}>
         <KeyboardAvoidingView
@@ -150,7 +149,7 @@ export const KeyboardAwareContainer = forwardRef<
                 flexGrow: 1,
                 paddingBottom:
                   insets.bottom +
-                  (keyboardHeight > 0 ? keyboardHeight + 40 : 20),
+                  (Platform.OS !== "web" && keyboardHeight > 0 ? keyboardHeight + 40 : 20),
               },
               contentContainerStyle,
             ]}

@@ -1,3 +1,4 @@
+import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -15,7 +16,7 @@ import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 
 import { useSupabase } from "@/hooks/useSupabase";
-import { useJob } from "@/context/JobContext";
+import { useJobHydration } from "@/hooks/useJobHydration";
 import { KeyboardAwareContainer } from "@/components/Common/KeyboardAwareContainer/KeyboardAwareContainer";
 import {
   InstallationChecklist,
@@ -68,10 +69,7 @@ export default function NewInstallReport() {
       ? parsedJobId
       : undefined;
 
-  const { selectedJob: contextSelectedJob } = useJob();
-
-  const selectedJob =
-    contextSelectedJob?.id === validJobId ? contextSelectedJob : null;
+  const { selectedJob, isLoadingJob } = useJobHydration(validJobId);
 
   const [checklist, setChecklist] = useState<ChecklistState>(INITIAL_CHECKLIST);
   const [notes, setNotes] = useState("");
@@ -437,11 +435,7 @@ export default function NewInstallReport() {
 
       invalidateFormDetailsCache(selectedJob.id, "install_reports");
 
-      Alert.alert(
-        "Success",
-        `Installation report #${reportId} was saved with ${tasks.length} photo(s).`,
-        [{ text: "OK", onPress: () => router.back() }],
-      );
+      showSuccessAndGoBack(router, `Installation report #${reportId} was saved with ${tasks.length} photo(s).`);
     } catch (error) {
       const message = getErrorMessage(error);
 
@@ -473,6 +467,8 @@ export default function NewInstallReport() {
       setIsSubmitting(false);
     }
   };
+
+  if (isLoadingJob) return <View className="flex-1 items-center justify-center bg-[#F1F1F7]"><ActivityIndicator size="large" color="#6654D9" /><Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text></View>;
 
   return (
     <View className="flex-1 bg-[#F1F1F7]">

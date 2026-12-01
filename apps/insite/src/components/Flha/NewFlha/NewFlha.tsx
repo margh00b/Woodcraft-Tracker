@@ -1,3 +1,4 @@
+import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -83,11 +84,7 @@ export default function NewFlha() {
 
       invalidateFormDetailsCache(selectedJob.id, "flha");
 
-      Alert.alert(
-        "Success",
-        `FLHA Assessment successfully logged for Job #${selectedJob.job_number}`,
-        [{ text: "OK", onPress: () => router.back() }],
-      );
+      showSuccessAndGoBack(router, `FLHA Assessment successfully logged for Job #${selectedJob.job_number}`);
     } catch (err: any) {
       Alert.alert(
         "Submission Failed",

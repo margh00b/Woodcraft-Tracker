@@ -1,9 +1,12 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { JOB_DETAILS_SELECT } from "@/constants/queries";
 import React, {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useState,
+  useRef,
   ReactNode,
 } from "react";
 import { useSupabase } from "@/hooks/useSupabase";
@@ -45,6 +48,7 @@ interface JobContextType {
   isAssignedJobsLoading: boolean;
   assignedJobsError: string | null;
   clearJobState: () => void;
+  isRestoringSelectedJob: boolean;
 }
 
 const JobContext = createContext<JobContextType | undefined>(undefined);
@@ -54,8 +58,78 @@ export function JobProvider({ children }: { children: ReactNode }) {
   const role = user?.app_metadata?.role;
   const canLoadAssignedJobs = role === "installer" || role === "markouts" || role === "inspection";
 
-  const [selectedJob, setSelectedJob] = useState<JobOption | null>(null);
+  const [selectedJob, setSelectedJobState] = useState<JobOption | null>(null);
   const [activeJobVariants, setActiveJobVariants] = useState<JobOption[]>([]);
+  const [isRestoringSelectedJob, setIsRestoringSelectedJob] = useState(true);
+  const selectionStorageKey = user?.id ? `insite:selected-job:${user.id}` : null;
+  const previousUserIdRef = useRef<string | null>(null);
+  const setSelectedJob = useCallback((job: JobOption | null) => {
+    setSelectedJobState(job);
+    if (!selectionStorageKey) return;
+    const operation = job ? AsyncStorage.setItem(selectionStorageKey, String(job.id)) : AsyncStorage.removeItem(selectionStorageKey);
+    void operation.catch((error) => console.warn("Unable to persist selected job:", error));
+  }, [selectionStorageKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (isAuthLoading) return;
+    if (!user || !selectionStorageKey) {
+      if (previousUserIdRef.current) void AsyncStorage.removeItem(`insite:selected-job:${previousUserIdRef.current}`);
+      previousUserIdRef.current = null;
+      setSelectedJobState(null);
+      setActiveJobVariants([]);
+      setIsRestoringSelectedJob(false);
+      return;
+    }
+    if (previousUserIdRef.current !== user.id) {
+      if (previousUserIdRef.current) void AsyncStorage.removeItem(`insite:selected-job:${previousUserIdRef.current}`);
+      setSelectedJobState(null);
+      setActiveJobVariants([]);
+    }
+    previousUserIdRef.current = user.id;
+    setIsRestoringSelectedJob(true);
+    const restore = async () => {
+      try {
+        const savedId = await AsyncStorage.getItem(selectionStorageKey);
+        if (!savedId) return;
+        const jobId = Number(savedId);
+        if (!Number.isSafeInteger(jobId) || jobId <= 0) {
+          await AsyncStorage.removeItem(selectionStorageKey);
+          return;
+        }
+        const { data, error } = await supabase.from("jobs").select(JOB_DETAILS_SELECT).eq("id", jobId).maybeSingle();
+        if (error) throw error;
+        if (cancelled) return;
+        if (!data) {
+          await AsyncStorage.removeItem(selectionStorageKey);
+          setSelectedJobState(null);
+          setActiveJobVariants([]);
+          return;
+        }
+        const restoredJob = data as JobOption;
+        setSelectedJobState(restoredJob);
+        setActiveJobVariants([restoredJob]);
+        const baseNumber = restoredJob.job_number.split("-")[0];
+        const { data: variants, error: variantsError } = await supabase.from("jobs").select(JOB_DETAILS_SELECT).or(`job_number.eq.${baseNumber},job_number.like.${baseNumber}-%`).order("job_number", { ascending: true });
+        if (!variantsError && !cancelled && variants) {
+          const byId = new Map<number, JobOption>();
+          for (const variant of variants as JobOption[]) byId.set(variant.id, variant);
+          byId.set(restoredJob.id, restoredJob);
+          setActiveJobVariants(Array.from(byId.values()));
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Failed to restore selected job:", error);
+          setSelectedJobState(null);
+          setActiveJobVariants([]);
+        }
+      } finally {
+        if (!cancelled) setIsRestoringSelectedJob(false);
+      }
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, [isAuthLoading, user?.id, selectionStorageKey, supabase]);
   const [searchResultJob, setSearchResultJob] = useState<JobOption | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [matchingJobs, setMatchingJobs] = useState<JobOption[]>([]);
@@ -136,6 +210,7 @@ export function JobProvider({ children }: { children: ReactNode }) {
         matchingJobs, setMatchingJobs, assignedJobs, setAssignedJobs,
         refreshAssignedJobs, loadMoreAssignedJobs, hasMoreAssignedJobs,
         isLoadingMoreAssignedJobs, isAssignedJobsLoading, assignedJobsError, clearJobState,
+        isRestoringSelectedJob,
       }}
     >
       {children}

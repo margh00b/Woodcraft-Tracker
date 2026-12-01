@@ -1,3 +1,4 @@
+import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -11,6 +12,7 @@ import {
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSupabase } from "@/hooks/useSupabase";
 import { useJob } from "@/context/JobContext";
+import { useJobHydration } from "@/hooks/useJobHydration";
 import { KeyboardAwareContainer } from "@/components/Common/KeyboardAwareContainer/KeyboardAwareContainer";
 import { PhotoPickerModal } from "@/components/Common/PhotoPicker/PhotoPicker";
 import { PhotoGrid } from "../PhotoGrid";
@@ -37,9 +39,9 @@ export default function NewMarkout() {
       ? parsedJobId
       : undefined;
 
-  const { selectedJob: contextSelectedJob, setSelectedJob } = useJob();
-  const selectedJob =
-    contextSelectedJob?.id === validJobId ? contextSelectedJob : null;
+  const { setSelectedJob } = useJob();
+  const { selectedJob: hydratedJob, isLoadingJob } = useJobHydration(validJobId);
+  const selectedJob = hydratedJob?.id === validJobId ? hydratedJob : null;
 
   const [notes, setNotes] = useState("");
   const [sitesuperEmail, setSitesuperEmail] = useState(
@@ -188,18 +190,7 @@ export default function NewMarkout() {
         console.error("Markout email notification failed:", error);
       }
 
-      Alert.alert(
-        "Success",
-        emailWarning
-          ? `Markout was submitted successfully, but the email could not be sent.\n\n${emailWarning}`
-          : "Markout Submitted! Email has been sent to Site Super and Designer",
-        [
-          {
-            text: "OK",
-            onPress: () => router.back(),
-          },
-        ],
-      );
+      showSuccessAndGoBack(router, emailWarning ? `Markout was submitted successfully, but the email could not be sent.\n\n${emailWarning}` : "Markout Submitted! Email has been sent to Site Super and Designer");
     } catch (error) {
       if (activeSubmissionId) {
         await rollbackSubmission(activeSubmissionId);
@@ -211,6 +202,7 @@ export default function NewMarkout() {
   };
 
   const isBusy = isSubmitting || isUploading;
+  if (isLoadingJob) return <View className="flex-1 items-center justify-center bg-[#F1F1F7]"><ActivityIndicator size="large" color="#6654D9" /><Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text></View>;
   return (
     <View className="flex-1 bg-[#F1F1F7]">
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
