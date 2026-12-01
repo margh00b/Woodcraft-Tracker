@@ -12,8 +12,6 @@ import {
 import { useRouter, useLocalSearchParams } from "expo-router";
 
 import * as Crypto from "expo-crypto";
-import { File } from "expo-file-system";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 
 import { useSupabase } from "@/hooks/useSupabase";
 import { useJobHydration } from "@/hooks/useJobHydration";
@@ -28,12 +26,11 @@ import {
 } from "@/components/InstallReport";
 import {
   clearPendingSubmission,
-  createPendingSubmission,
   recoverOrphanedUploads,
   setPendingSubmissionStatus,
   cleanupKnownUncommittedSubmission,
-  uploadTasksConcurrently,
 } from "@/utils/submissionRecovery";
+import { usePhotoUploadPipeline } from "@/hooks/usePhotoUploadPipeline";
 import { invalidateFormDetailsCache } from "@/hooks/useFormDetails";
 import {
   DEFAULT_OPENINGS,
@@ -42,15 +39,21 @@ import {
   type ChecklistState,
   type OpeningEntry,
   type PhotoInfo,
-  type UploadTask,
-  type AttachmentPayload,
 } from "@/types/installReport";
 import {
-  getSafeExtension,
   getErrorMessage,
   validateMandatoryOpenings,
 } from "@/utils/installReports/photos";
 import { getWebAPIUrl } from "@/utils/api";
+
+function showInstallReportAlert(title: string, message: string) {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined") window.alert(`${title}\n\n${message}`);
+    return;
+  }
+
+  Alert.alert(title, message);
+}
 
 export default function NewInstallReport() {
   const router = useRouter();
@@ -80,10 +83,8 @@ export default function NewInstallReport() {
     string | "generic" | null
   >(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState({
-    current: 0,
-    total: 0,
-  });
+  const { uploadPhotos, isUploading, uploadProgress } =
+    usePhotoUploadPipeline();
 
   const scrollViewRef = useRef<ScrollView>(null);
   const recoveryStarted = useRef(false);
@@ -184,35 +185,39 @@ export default function NewInstallReport() {
   };
 
   const removeCustomOpening = (id: string) => {
-    Alert.alert(
-      "Remove Opening",
-      "Are you sure you want to remove this opening?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () =>
-            setOpenings((previous) =>
-              previous.filter((opening) => opening.id !== id),
-            ),
-        },
-      ],
-    );
+    const removeOpening = () =>
+      setOpenings((previous) =>
+        previous.filter((opening) => opening.id !== id),
+      );
+
+    if (Platform.OS === "web") {
+      if (
+        typeof window !== "undefined" &&
+        window.confirm("Remove this opening?")
+      ) {
+        removeOpening();
+      }
+      return;
+    }
+
+    Alert.alert("Remove Opening", "Are you sure you want to remove this opening?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: removeOpening },
+    ]);
   };
 
   const handleSubmit = async () => {
     if (isSubmitting) return;
 
     if (!selectedJob) {
-      Alert.alert("Error", "Please select a valid job on the dashboard.");
+      showInstallReportAlert("Error", "Please select a valid job on the dashboard.");
       return;
     }
 
     const invalidOpenings = validateMandatoryOpenings(openings);
 
     if (invalidOpenings.length > 0) {
-      Alert.alert(
+      showInstallReportAlert(
         "Missing Information",
         `Please provide a numeric measurement and at least one photo for:\n\n• ${invalidOpenings.join("\n• ")}`,
       );
@@ -238,96 +243,21 @@ export default function NewInstallReport() {
 
     submissionIdRef.current = submissionId;
 
-    const safeJobId = String(selectedJob.id);
-
-    const tasks: UploadTask[] = rawTasks.map((task, index) => {
-      const extension = getSafeExtension(task.mimeType);
-      const cleanTag =
-        task.tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
-      const fileName = `${cleanTag}_${submissionId}_${index}.${extension}`;
-
-      return {
-        ...task,
-        index,
-        fileName,
-        storagePath: `${safeJobId}/Installation/${submissionId}/${fileName}`,
-      };
-    });
-
     let rpcStarted = false;
 
     setIsSubmitting(true);
-    setUploadProgress({
-      current: 0,
-      total: tasks.length,
-    });
 
     try {
-      await createPendingSubmission(
-        submissionId,
-        tasks.map((task) => task.storagePath),
-      );
-
-      const attachments = await uploadTasksConcurrently(
-        tasks,
-        3,
-        async (task) => {
-          const context = ImageManipulator.manipulate(task.uri);
-
-          context.resize({ width: 1280 });
-
-          const image = await context.renderAsync();
-
-          const manipResult = await image.saveAsync({
-            compress: 0.7,
-            format: SaveFormat.JPEG,
-          });
-
-          const localFile = new File(manipResult.uri);
-          const fileSize = localFile.size;
-
-          if (!Number.isFinite(fileSize) || fileSize <= 0) {
-            throw new Error(
-              `The photo for "${task.tag}" is empty or unavailable.`,
-            );
-          }
-
-          if (fileSize > 5 * 1024 * 1024) {
-            throw new Error(
-              `The photo for "${task.tag}" is too large even after compression.`,
-            );
-          }
-
-          const bytes = await localFile.bytes();
-
-          const { error: uploadError } = await supabase.storage
-            .from("job_files")
-            .upload(task.storagePath, bytes, {
-              contentType: "image/jpeg",
-              upsert: false,
-            });
-
-          if (uploadError) {
-            throw new Error(
-              `Failed to upload photo for ${task.tag}: ${uploadError.message}`,
-            );
-          }
-
-          setUploadProgress((previous) => ({
-            ...previous,
-            current: previous.current + 1,
-          }));
-
-          const attachment: AttachmentPayload = {
-            file_name: task.fileName,
-            file_path: task.storagePath,
-            file_type: "image/jpeg",
-            file_size: fileSize,
-            category: "Installation",
-            file_tag: task.tag,
-          };
-
-          return attachment;
+      const { attachments } = await uploadPhotos(
+        selectedJob.id,
+        "Installation",
+        rawTasks,
+        {
+          category: "Installation",
+          defaultTag: "Installation",
+          filePrefix: "installation",
+          submissionId,
+          concurrency: 3,
         },
       );
 
@@ -344,8 +274,6 @@ export default function NewInstallReport() {
       const notApplicableOpenings = openings
         .filter((opening) => opening.isNotApplicable)
         .map((opening) => opening.tag);
-
-      await setPendingSubmissionStatus(submissionId, "committing");
 
       rpcStarted = true;
 
@@ -374,14 +302,6 @@ export default function NewInstallReport() {
 
       if (reportId == null) {
         await setPendingSubmissionStatus(submissionId, "unknown");
-
-        throw new Error(
-          "The server returned no report ID. Uploaded photos were retained for safety.",
-        );
-      }
-      if (reportId == null) {
-        await setPendingSubmissionStatus(submissionId, "unknown");
-
         throw new Error(
           "The server returned no report ID. Uploaded photos were retained for safety.",
         );
@@ -427,15 +347,12 @@ export default function NewInstallReport() {
       await clearPendingSubmission(submissionId);
 
       submissionIdRef.current = null;
-
-      invalidateFormDetailsCache(selectedJob.id, "install_reports");
-      await clearPendingSubmission(submissionId);
-
-      submissionIdRef.current = null;
-
       invalidateFormDetailsCache(selectedJob.id, "install_reports");
 
-      showSuccessAndGoBack(router, `Installation report #${reportId} was saved with ${tasks.length} photo(s).`);
+      showSuccessAndGoBack(
+        router,
+        `Installation report #${reportId} was saved with ${rawTasks.length} photo(s).`,
+      );
     } catch (error) {
       const message = getErrorMessage(error);
 
@@ -447,14 +364,14 @@ export default function NewInstallReport() {
           );
 
           if (!cleaned) {
-            Alert.alert(
+            showInstallReportAlert(
               "Submission Failed",
               `${message}\n\nSome uploaded files could not be cleaned up. Recovery information has been retained.`,
             );
             return;
           }
         } catch (cleanupError) {
-          Alert.alert(
+          showInstallReportAlert(
             "Submission Failed",
             `${message}\n\nCleanup could not be verified: ${getErrorMessage(cleanupError)}. Recovery information has been retained.`,
           );
@@ -462,7 +379,7 @@ export default function NewInstallReport() {
         }
       }
 
-      Alert.alert("Submission Failed", message);
+      showInstallReportAlert("Submission Failed", message);
     } finally {
       setIsSubmitting(false);
     }
@@ -582,7 +499,7 @@ export default function NewInstallReport() {
               />
             </View>
 
-            {isSubmitting && uploadProgress.total > 0 && (
+            {isUploading && uploadProgress.total > 0 && (
               <Text className="text-xs text-[#85849A] text-center mb-3">
                 Uploaded {uploadProgress.current} of {uploadProgress.total}{" "}
                 photos
