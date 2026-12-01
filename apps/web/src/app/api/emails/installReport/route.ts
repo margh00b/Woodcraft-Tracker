@@ -2,30 +2,114 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+const ALLOWED_ORIGINS = [
+  "https://insite.woodcraftkc.com",
+  "http://localhost:8081",
+  "http://localhost:3000",
+];
+
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+function getCorsHeaders(request: Request) {
+  const origin = request.headers.get("origin");
+  const headers = new Headers();
+
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Vary", "Origin");
+    headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  }
+
+  return headers;
+}
+
+function jsonResponse(
+  request: Request,
+  body: Record<string, unknown>,
+  status = 200,
+) {
+  const headers = getCorsHeaders(request);
+
+  return NextResponse.json(body, {
+    status,
+    headers,
+  });
+}
+
+// Handle browser CORS preflight requests
+export async function OPTIONS(request: Request) {
+  const headers = getCorsHeaders(request);
+
+  if (!headers.has("Access-Control-Allow-Origin")) {
+    return new NextResponse(null, {
+      status: 403,
+    });
+  }
+
+  return new NextResponse(null, {
+    status: 204,
+    headers,
+  });
+}
+
+// Send installation report notification
 export async function POST(request: Request) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return NextResponse.json(
-        { error: "Unauthorized: Missing or invalid authorization header" },
-        { status: 401 },
+    const corsHeaders = getCorsHeaders(request);
+
+    // Reject requests from unapproved origins
+    if (!corsHeaders.has("Access-Control-Allow-Origin")) {
+      return jsonResponse(
+        request,
+        { success: false, error: "Origin not allowed" },
+        403,
       );
     }
 
-    const token = authHeader.split(" ")[1];
+    // Verify authorization header
+    const authHeader = request.headers.get("Authorization");
 
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return jsonResponse(
+        request,
+        {
+          success: false,
+          error: "Unauthorized: Missing or invalid authorization header",
+        },
+        401,
+      );
+    }
+
+    const token = authHeader.substring(7).trim();
+
+    if (!token) {
+      return jsonResponse(
+        request,
+        {
+          success: false,
+          error: "Unauthorized: Missing token",
+        },
+        401,
+      );
+    }
+
+    // Verify Supabase user session
     const supabase = createAdminClient();
+
     const {
       data: { user },
       error: authError,
     } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
-      return NextResponse.json(
-        { error: "Unauthorized: Invalid or expired token" },
-        { status: 401 },
+      return jsonResponse(
+        request,
+        {
+          success: false,
+          error: "Unauthorized: Invalid or expired token",
+        },
+        401,
       );
     }
 
@@ -34,36 +118,45 @@ export async function POST(request: Request) {
       user.email?.split("@")[0] ||
       "Unknown User";
 
+    // Parse request body
     const { reportId, jobId, jobNumber } = await request.json();
 
     if (!reportId || !jobId) {
-      return NextResponse.json(
-        { error: "Missing required fields: reportId or jobId" },
-        { status: 400 },
+      return jsonResponse(
+        request,
+        {
+          success: false,
+          error: "Missing required fields: reportId or jobId",
+        },
+        400,
       );
     }
 
     const cleanJobNumber = jobNumber
       ? String(jobNumber).replace(/[^0-9]+$/, "")
-      : jobId;
+      : String(jobId);
 
     console.log(
       `[EMAIL API] Received request for Report ID: ${reportId} on Job: ${jobId} securely from ${installerName}`,
     );
 
+    // Dashboard URL
     const appUrl =
       process.env.NODE_ENV === "development"
         ? "http://localhost:3000"
         : "https://core.woodcraftkc.com";
 
-    const dashboardLink = `${appUrl}/dashboard/install-reports?jobId=${jobId}&fromResend=${true}&reportId=${reportId}`;
+    const dashboardLink = `${appUrl}/dashboard/install-reports?jobId=${encodeURIComponent(
+      String(jobId),
+    )}&fromResend=true&reportId=${encodeURIComponent(String(reportId))}`;
 
-    const FROM_DEV = "Acme <onboarding@resend.dev>";
-    const TO_DEV = ["delivered@resend.dev"];
-    const TO_PROD = ["install@woodcraftkc.com"];
+    // Email configuration
     const FROM_PROD = "Woodcraft KC <notifications@woodcraftkc.com>";
 
-    const data = await resend.emails.send({
+    const TO_PROD = ["install@woodcraftkc.com"];
+
+    // Send email
+    const { data, error } = await resend.emails.send({
       from: FROM_PROD,
       to: TO_PROD,
       subject: `Job # ${cleanJobNumber} - New Install Report`,
@@ -81,11 +174,9 @@ export async function POST(request: Request) {
     <tr>
       <td align="center" style="padding:40px 15px;">
 
-        <!-- Main Container -->
         <table width="600" cellpadding="0" cellspacing="0" border="0"
           style="width:100%; max-width:600px; background-color:#ffffff; border-radius:12px; overflow:hidden;">
 
-          <!-- Header -->
           <tr>
             <td align="center" bgcolor="#6d28d9"
               style="padding:40px 25px; background-color:#6d28d9;">
@@ -101,7 +192,6 @@ export async function POST(request: Request) {
             </td>
           </tr>
 
-          <!-- Content -->
           <tr>
             <td style="padding:40px 35px; color:#334155;">
 
@@ -114,7 +204,6 @@ export async function POST(request: Request) {
                 The job details and attachments are ready for your review.
               </p>
 
-              <!-- Job Details -->
               <table width="100%" cellpadding="0" cellspacing="0" border="0"
                 bgcolor="#f5f3ff"
                 style="background-color:#f5f3ff; border-left:4px solid #7c3aed;">
@@ -142,7 +231,6 @@ export async function POST(request: Request) {
                 </tr>
               </table>
 
-              <!-- Dashboard Button -->
               <table width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="center" style="padding:35px 0 15px;">
@@ -165,7 +253,6 @@ export async function POST(request: Request) {
                 </tr>
               </table>
 
-              <!-- Divider -->
               <table width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="padding:25px 0 20px;">
@@ -176,7 +263,6 @@ export async function POST(request: Request) {
                 </tr>
               </table>
 
-              <!-- Footer -->
               <table width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="center">
@@ -201,7 +287,6 @@ export async function POST(request: Request) {
 
         </table>
 
-        <!-- Outer Footer -->
         <p style="margin:25px 0 0; color:#94a3b8; font-size:11px; letter-spacing:1px; text-align:center;">
           SECURE AUTOMATED SYSTEM NOTIFICATION
         </p>
@@ -215,9 +300,37 @@ export async function POST(request: Request) {
 `,
     });
 
-    return NextResponse.json({ success: true, data });
+    if (error) {
+      console.error("[EMAIL API] Resend error:", error);
+
+      return jsonResponse(
+        request,
+        {
+          success: false,
+          error: "Failed to send installation report notification",
+        },
+        500,
+      );
+    }
+
+    console.log(
+      `[EMAIL API] Installation report notification sent successfully. Report ID: ${reportId}`,
+    );
+
+    return jsonResponse(request, {
+      success: true,
+      data,
+    });
   } catch (error) {
-    console.error("Email error:", error);
-    return NextResponse.json({ success: false, error }, { status: 500 });
+    console.error("[EMAIL API] Unexpected error:", error);
+
+    return jsonResponse(
+      request,
+      {
+        success: false,
+        error: "An unexpected error occurred while sending the email",
+      },
+      500,
+    );
   }
 }
