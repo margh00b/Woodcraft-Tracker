@@ -54,11 +54,12 @@ export function FormIndexScreen({
               No Job Selected
             </Text>
             <Text className="text-sm text-amber-700 mb-3">
-              Please select a job from the dashboard to view or create {itemLabel.toLowerCase()}s.
+              Please select a job from the dashboard to view or create{" "}
+              {itemLabel.toLowerCase()}s.
             </Text>
             <Pressable
               className="bg-amber-600 py-2 px-3 rounded-lg self-start"
-              onPress={() => router.back()}
+              onPress={() => router.replace("/")}
             >
               <Text className="text-sm font-semibold text-white">
                 ← Return to Dashboard
