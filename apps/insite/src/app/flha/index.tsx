@@ -44,7 +44,7 @@ export default function FlhaScreen() {
             </Text>
             <Pressable
               className="bg-amber-600 py-2 px-3 rounded-lg self-start"
-              onPress={() => router.back()}
+              onPress={() => router.replace("/")}
             >
               <Text className="text-xs font-semibold text-white">
                 ← Return to Dashboard
