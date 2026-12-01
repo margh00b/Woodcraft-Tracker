@@ -3,7 +3,7 @@ import "server-only";
 import { createHash, randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const TOKEN_EXPIRY_DAYS = 30;
+const TOKEN_EXPIRY_DAYS = 90;
 
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
