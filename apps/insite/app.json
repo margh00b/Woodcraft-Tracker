@@ -20,20 +20,16 @@
       "package": "com.anonymous.insite"
     },
     "web": {
+      "bundler": "metro",
+      "output": "single",
       "favicon": "./assets/icon.png",
       "name": "Insite | Woodcraft Kitchen Cabinets",
       "shortName": "Insite",
       "themeColor": "#5141A5",
       "backgroundColor": "#F1F1F7",
-      "display": "standalone",
-      "startUrl": "/",
-      "scope": "/"
+      "display": "standalone"
     },
-    "plugins": [
-      "expo-router",
-      "expo-secure-store",
-      "expo-status-bar"
-    ],
+    "plugins": ["expo-router", "expo-secure-store", "expo-status-bar"],
     "extra": {
       "router": {},
       "eas": {
