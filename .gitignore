@@ -48,3 +48,5 @@ next-env.d.ts
 
 
 .expo/
+*.log
+.env
