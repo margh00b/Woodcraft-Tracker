@@ -105,6 +105,7 @@ function InspectionReportsContent() {
       <InsiteReportModal
         report={selected}
         reportLabel="Inspection Report"
+        detailsVariant="inspection"
         icon={<TbClipboardCheck size={21} />}
         attachments={attachmentsQuery.data ?? []}
         isLoading={attachmentsQuery.isLoading}
