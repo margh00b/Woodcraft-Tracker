@@ -1,4 +1,3 @@
-import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -9,9 +8,8 @@ import {
   ScrollView,
   TextInput,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter } from "expo-router";
 import { useSupabase } from "@/hooks/useSupabase";
-import { useJobHydration } from "@/hooks/useJobHydration";
 import { KeyboardAwareContainer } from "@/components/Common/KeyboardAwareContainer/KeyboardAwareContainer";
 import { PhotoPickerModal } from "@/components/Common/PhotoPicker/PhotoPicker";
 import { PhotoGrid } from "../PhotoGrid";
@@ -22,6 +20,7 @@ import type { PhotoInfo, ExistingPhoto } from "@/types/markout";
 import { getErrorMessage } from "@/utils/installReports/photos";
 import { useJob } from "@/context/JobContext";
 import { getWebAPIUrl } from "@/utils/api";
+import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 
 interface EditMarkoutProps {
   reportId: string;
@@ -29,8 +28,8 @@ interface EditMarkoutProps {
 
 export default function EditMarkout({ reportId }: EditMarkoutProps) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ jobId?: string }>();
   const { supabase, user } = useSupabase();
+  const { selectedJob, setSelectedJob } = useJob();
 
   const username =
     user?.user_metadata?.username ||
@@ -39,15 +38,9 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
 
   const parsedReportId = reportId ? Number(reportId) : undefined;
 
-  const { selectedJob, setSelectedJob } = useJob();
-
   const [isLoadingReport, setIsLoadingReport] = useState(true);
   const [notes, setNotes] = useState("");
   const [sitesuperEmail, setSitesuperEmail] = useState("");
-
-  useEffect(() => {
-    setSitesuperEmail(selectedJob?.sales_orders?.sitesuper_email || "");
-  }, [selectedJob?.id, selectedJob?.sales_orders?.sitesuper_email]);
   const [photos, setPhotos] = useState<ExistingPhoto[]>([]);
   const [deletedAttachmentIds, setDeletedAttachmentIds] = useState<number[]>(
     [],
@@ -58,6 +51,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+
   const {
     uploadPhotos,
     commitSuccess,
@@ -67,6 +61,13 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
   } = usePhotoUploadPipeline();
 
   const scrollViewRef = useRef<ScrollView>(null);
+
+  const isUpdating = isSubmitting || isUploading;
+  const isBusy = isUpdating || isSendingEmail;
+
+  useEffect(() => {
+    setSitesuperEmail(selectedJob?.sales_orders?.sitesuper_email || "");
+  }, [selectedJob?.id, selectedJob?.sales_orders?.sitesuper_email]);
 
   useEffect(() => {
     if (!parsedReportId || !Number.isFinite(parsedReportId)) {
@@ -91,6 +92,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
         if (!reportData) throw new Error("Markout not found.");
 
         const details = reportData.details || {};
+
         const { data: attachmentsData, error: attachmentError } = await supabase
           .from("job_attachments")
           .select("*")
@@ -99,15 +101,19 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
         if (attachmentError) throw attachmentError;
 
         const attachments = attachmentsData || [];
+
         const loadedPhotos: ExistingPhoto[] = await Promise.all(
           attachments.map(async (att) => {
             let publicUrl = att.file_url;
+
             if (!publicUrl || !publicUrl.startsWith("http")) {
               const { data: storageData } = supabase.storage
                 .from("job_files")
                 .getPublicUrl(att.file_path);
+
               publicUrl = storageData?.publicUrl || att.file_path;
             }
+
             return {
               id: att.id,
               uri: publicUrl,
@@ -146,6 +152,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
         ...photo,
         isNew: true,
       }));
+
       setPhotos((previous) => [...previous, ...wrapped]);
     },
     [],
@@ -154,8 +161,10 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
   const handleRemovePhoto = useCallback(
     (photoIndex: number) => {
       const photo = photos[photoIndex];
+
       if (photo && !photo.isNew && photo.id !== undefined) {
         setDeletedAttachmentIds((previous) => [...previous, photo.id!]);
+
         if (photo.storagePath) {
           setDeletedStoragePaths((previous) => [
             ...previous,
@@ -163,12 +172,14 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
           ]);
         }
       }
+
       setPhotos((previous) =>
         previous.filter((_, index) => index !== photoIndex),
       );
     },
     [photos],
   );
+
   const handleResendEmail = async () => {
     if (isBusy || !parsedReportId) return;
 
@@ -215,9 +226,38 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
         throw new Error(result.error || "Email could not be sent.");
       }
 
-      showSuccessAndGoBack(router, `Markout #${parsedReportId} was successfully updated.`);
+      Alert.alert("Success", "Markout email sent successfully.");
+    } catch (error) {
+      Alert.alert("Email Failed", getErrorMessage(error));
+    } finally {
+      setIsSendingEmail(false);
+    }
+  };
 
-        activeSubmissionId = submissionId;
+  const handleUpdate = async () => {
+    if (isBusy || !parsedReportId || !selectedJob) return;
+
+    setIsSubmitting(true);
+
+    let activeSubmissionId: string | null = null;
+
+    try {
+      let formattedNewAttachments: any[] = [];
+
+      const newPhotos = photos.filter((photo) => photo.isNew);
+
+      if (newPhotos.length > 0) {
+        const submissionId = `${parsedReportId}-${Date.now()}`;
+
+        const { submissionId: uploadedSubmissionId, attachments } =
+          await uploadPhotos(selectedJob.id, "Markout", newPhotos, {
+            category: "Markout",
+            defaultTag: "Markout",
+            filePrefix: "markout",
+            submissionId,
+          });
+
+        activeSubmissionId = uploadedSubmissionId;
 
         formattedNewAttachments = attachments.map((att) => ({
           ...att,
@@ -226,7 +266,11 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
       }
 
       if (deletedStoragePaths.length > 0) {
-        await supabase.storage.from("job_files").remove(deletedStoragePaths);
+        const { error: storageError } = await supabase.storage
+          .from("job_files")
+          .remove(deletedStoragePaths);
+
+        if (storageError) throw storageError;
       }
 
       const { error: updateError } = await supabase
@@ -236,12 +280,13 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
           p_details: {
             notes: notes.trim() || null,
           },
-          p_sitesuper_email: sitesuperEmail?.trim() || null,
+          p_sitesuper_email: sitesuperEmail.trim() || null,
           p_deleted_attachment_ids: deletedAttachmentIds,
           p_new_attachments: formattedNewAttachments,
         });
 
       if (updateError) throw updateError;
+
       setSelectedJob({
         ...selectedJob,
         sales_orders: selectedJob.sales_orders
@@ -251,29 +296,27 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
             }
           : selectedJob.sales_orders,
       });
+
       if (activeSubmissionId) {
         await commitSuccess(activeSubmissionId);
       }
 
       invalidateFormDetailsCache(selectedJob.id, "markouts");
 
-      Alert.alert(
-        "Success",
+      showSuccessAndGoBack(
+        router,
         `Markout #${parsedReportId} was successfully updated.`,
-        [{ text: "OK", onPress: () => router.back() }],
       );
     } catch (error) {
       if (activeSubmissionId) {
         await rollbackSubmission(activeSubmissionId);
       }
+
       Alert.alert("Update Failed", getErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
   };
-
-  const isUpdating = isSubmitting || isUploading;
-  const isBusy = isUpdating || isSendingEmail;
 
   if (isLoadingReport) {
     return (
@@ -294,11 +337,14 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
         </Pressable>
+
         <Text className="text-lg font-bold text-[#17152D]">
           Edit Markout #{reportId}
         </Text>
+
         <View className="w-12" />
       </View>
+
       <KeyboardAwareContainer ref={scrollViewRef}>
         <View>
           <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
@@ -306,10 +352,12 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
               <Text className="text-md font-semibold text-[#85849A] uppercase">
                 Markout Photos
               </Text>
+
               <Text className="text-xs font-semibold text-[#85849A]">
                 {photos.length} photo{photos.length === 1 ? "" : "s"}
               </Text>
             </View>
+
             <Text className="text-sm text-[#85849A] mb-4">
               Upload or edit photos showing all markouts.
             </Text>
@@ -323,6 +371,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
           </View>
 
           <MarkoutNotes value={notes} onChange={setNotes} disabled={isBusy} />
+
           <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
             <Text className="text-md font-semibold text-[#85849A] uppercase mb-2">
               Site Supervisor Email
@@ -344,6 +393,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
               onChangeText={setSitesuperEmail}
               returnKeyType="done"
             />
+
             <Pressable
               className={`w-full py-3.5 rounded-xl items-center justify-center border border-blue-200 mt-1 mb-3 ${
                 isBusy ? "bg-[#F1EEFF]" : "bg-blue-50 active:bg-blue-100"
@@ -365,6 +415,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
               )}
             </Pressable>
           </View>
+
           <Pressable
             className={`w-full py-4 rounded-xl items-center justify-center shadow-sm mt-2 ${
               isBusy ? "bg-slate-400" : "bg-[#5141A5] active:bg-slate-800"
@@ -387,6 +438,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
           </Pressable>
         </View>
       </KeyboardAwareContainer>
+
       <PhotoPickerModal
         target={photoPickerTarget}
         onClose={() => setPhotoPickerTarget(null)}
