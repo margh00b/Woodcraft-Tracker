@@ -1,3 +1,4 @@
+import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useRef, useEffect, useState } from "react";
 import {
   View,
@@ -99,11 +100,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
         invalidateFormDetailsCache(existingRecord.job_id, "flha");
       }
 
-      Alert.alert(
-        "Success",
-        `FLHA Assessment #${flhaId} successfully updated.`,
-        [{ text: "OK", onPress: () => router.back() }],
-      );
+      showSuccessAndGoBack(router, `FLHA Assessment #${flhaId} successfully updated.`);
     } catch (err: any) {
       Alert.alert(
         "Update Failed",

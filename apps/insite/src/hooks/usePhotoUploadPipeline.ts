@@ -12,6 +12,7 @@ import {
 } from "@/utils/submissionRecovery";
 import type { PhotoInfo, AttachmentPayload } from "@/types/markout";
 import { getSafeExtension } from "@/utils/installReports/photos";
+import { Platform } from "react-native";
 
 export type UploadablePhoto = PhotoInfo & {
   tag?: string;
@@ -28,7 +29,10 @@ export interface PhotoUploadOptions {
 export function usePhotoUploadPipeline() {
   const { supabase } = useSupabase();
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState({ current: 0, total: 0 });
+  const [uploadProgress, setUploadProgress] = useState({
+    current: 0,
+    total: 0,
+  });
 
   const uploadPhotos = useCallback(
     async (
@@ -47,7 +51,8 @@ export function usePhotoUploadPipeline() {
       const tasks = photos.map((photo, index) => {
         const tag = photo.tag || defaultTag;
         const extension = getSafeExtension(photo.mimeType);
-        const cleanTag = tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
+        const cleanTag =
+          tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
         const fileName = `${filePrefix}_${cleanTag}_${submissionId}_${index}.${extension}`;
         return {
           uri: photo.uri,
@@ -80,18 +85,40 @@ export function usePhotoUploadPipeline() {
               format: SaveFormat.JPEG,
             });
 
-            const localFile = new File(manipResult.uri);
-            const fileSize = localFile.size;
+            let fileSize: number;
+            let bytes: Uint8Array;
+
+            if (Platform.OS === "web") {
+              const response = await fetch(manipResult.uri);
+
+              if (!response.ok) {
+                throw new Error(
+                  `Photo #${task.index + 1} could not be processed.`,
+                );
+              }
+
+              const blob = await response.blob();
+
+              fileSize = blob.size;
+              bytes = new Uint8Array(await blob.arrayBuffer());
+            } else {
+              const localFile = new File(manipResult.uri);
+
+              fileSize = localFile.size;
+              bytes = await localFile.bytes();
+            }
 
             if (!Number.isFinite(fileSize) || fileSize <= 0) {
-              throw new Error(`Photo #${task.index + 1} is empty or unreadable.`);
+              throw new Error(
+                `Photo #${task.index + 1} is empty or unreadable.`,
+              );
             }
 
             if (fileSize > 5 * 1024 * 1024) {
-              throw new Error(`Photo #${task.index + 1} exceeds the 5MB size limit.`);
+              throw new Error(
+                `Photo #${task.index + 1} exceeds the 5MB size limit.`,
+              );
             }
-
-            const bytes = await localFile.bytes();
 
             const { error: uploadError } = await supabase.storage
               .from("job_files")
@@ -101,7 +128,9 @@ export function usePhotoUploadPipeline() {
               });
 
             if (uploadError) {
-              throw new Error(`Failed to upload photo for ${task.tag}: ${uploadError.message}`);
+              throw new Error(
+                `Failed to upload photo for ${task.tag}: ${uploadError.message}`,
+              );
             }
 
             setUploadProgress((previous) => ({

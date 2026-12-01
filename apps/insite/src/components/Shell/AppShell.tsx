@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Slot, Stack, useRouter, useSegments } from "expo-router";
 
@@ -15,7 +15,12 @@ export default function AppShell() {
 
   const { supabase, session, user, isAuthenticated, isLoading } = useSupabase();
 
-  const { refreshAssignedJobs } = useJob();
+  const { refreshAssignedJobs, isRestoringSelectedJob } = useJob();
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker.register("/sw.js").catch((error) => console.warn("Insite PWA service worker registration failed:", error));
+  }, []);
 
   useEffect(() => {
     if (isLoading) return;
@@ -45,7 +50,7 @@ export default function AppShell() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || isRestoringSelectedJob) {
     return (
       <View
         className="flex-1 justify-center items-center bg-[#F1F1F7]"

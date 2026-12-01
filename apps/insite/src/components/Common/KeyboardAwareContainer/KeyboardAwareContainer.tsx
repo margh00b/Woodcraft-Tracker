@@ -11,7 +11,6 @@ import {
   ScrollView,
   Platform,
   KeyboardAvoidingView,
-  Pressable,
   Keyboard,
   ScrollViewProps,
   findNodeHandle,
@@ -84,7 +83,53 @@ export const KeyboardAwareContainer = forwardRef<
 
       return () => subscription.remove();
     }, [enabled]);
+    useEffect(() => {
+      if (Platform.OS !== "web" || !enabled) return;
 
+      const scrollFocusedInput = () => {
+        const activeElement = document.activeElement;
+
+        if (!(activeElement instanceof HTMLElement)) return;
+
+        const tagName = activeElement.tagName;
+
+        if (tagName !== "INPUT" && tagName !== "TEXTAREA") return;
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            activeElement.scrollIntoView({
+              behavior: "smooth",
+              block: "nearest",
+              inline: "nearest",
+            });
+          });
+        });
+      };
+
+      const handleFocus = (event: FocusEvent) => {
+        const target = event.target;
+
+        if (
+          target instanceof HTMLElement &&
+          (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
+        ) {
+          scrollFocusedInput();
+        }
+      };
+
+      const viewport = window.visualViewport;
+
+      document.addEventListener("focusin", handleFocus);
+
+      viewport?.addEventListener("resize", scrollFocusedInput);
+      viewport?.addEventListener("scroll", scrollFocusedInput);
+
+      return () => {
+        document.removeEventListener("focusin", handleFocus);
+        viewport?.removeEventListener("resize", scrollFocusedInput);
+        viewport?.removeEventListener("scroll", scrollFocusedInput);
+      };
+    }, [enabled]);
     return (
       <View style={{ flex: 1 }}>
         <KeyboardAvoidingView
@@ -104,15 +149,13 @@ export const KeyboardAwareContainer = forwardRef<
                 flexGrow: 1,
                 paddingBottom:
                   insets.bottom +
-                  (keyboardHeight > 0 ? keyboardHeight + 40 : 20),
+                  (Platform.OS !== "web" && keyboardHeight > 0 ? keyboardHeight + 40 : 20),
               },
               contentContainerStyle,
             ]}
             {...scrollViewProps}
           >
-            <Pressable onPress={Keyboard.dismiss} style={{ flex: 1 }}>
-              {children}
-            </Pressable>
+            <View style={{ flex: 1 }}>{children}</View>
           </ScrollView>
         </KeyboardAvoidingView>
       </View>

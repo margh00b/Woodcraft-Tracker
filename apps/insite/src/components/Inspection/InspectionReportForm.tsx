@@ -1,3 +1,4 @@
+import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, {
   useCallback,
   useEffect,
@@ -21,6 +22,7 @@ import * as Crypto from "expo-crypto";
 
 import { useSupabase } from "@/hooks/useSupabase";
 import { useJob } from "@/context/JobContext";
+import { useJobHydration } from "@/hooks/useJobHydration";
 import { KeyboardAwareContainer } from "@/components/Common/KeyboardAwareContainer/KeyboardAwareContainer";
 import { PhotoPickerModal } from "@/components/Common/PhotoPicker/PhotoPicker";
 import { PhotoGrid } from "@/components/InstallReport";
@@ -93,7 +95,7 @@ export default function InspectionReportForm() {
   const isEditing = Number.isFinite(reportId) && !!reportId && reportId > 0;
   const parsedJobId = params.jobId ? Number(params.jobId) : undefined;
   const { supabase, user } = useSupabase();
-  const { selectedJob } = useJob();
+  const { selectedJob: contextSelectedJob } = useJob();
   const username =
     user?.user_metadata?.username ||
     user?.email?.split("@")[0] ||
@@ -129,7 +131,8 @@ export default function InspectionReportForm() {
   const { uploadPhotos, commitSuccess } = usePhotoUploadPipeline();
 
   const jobId = isEditing ? (reportJobId ?? parsedJobId) : parsedJobId;
-  const activeJob = selectedJob?.id === jobId ? selectedJob : null;
+  const { selectedJob: hydratedJob, isLoadingJob } = useJobHydration(jobId);
+  const activeJob = hydratedJob?.id === jobId ? hydratedJob : (contextSelectedJob?.id === jobId ? contextSelectedJob : null);
 
   useEffect(() => {
     if (!isEditing || !reportId) return;
@@ -430,9 +433,7 @@ export default function InspectionReportForm() {
           }
         }
         if (jobId) invalidateFormDetailsCache(jobId, "inspection_reports");
-        Alert.alert("Success", `Inspection report #${reportId} was updated.`, [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+        showSuccessAndGoBack(router, `Inspection report #${reportId} was updated.`);
       } else {
         const idempotencyKey = submissionId ?? Crypto.randomUUID();
         const { data, error } = await supabase
@@ -452,9 +453,7 @@ export default function InspectionReportForm() {
         submissionIdRef.current = null;
         uploadedAttachmentsRef.current = null;
         invalidateFormDetailsCache(jobId, "inspection_reports");
-        Alert.alert("Success", `Inspection report #${data} was submitted.`, [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+        showSuccessAndGoBack(router, `Inspection report #${data} was submitted.`);
       }
     } catch (error) {
       Alert.alert(
