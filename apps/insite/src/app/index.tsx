@@ -36,9 +36,14 @@ function getWeekStart(date: Date) {
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
   return start;
 }
-
+function parseLocalDate(value: string) {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
 function getInspectionDate(job: JobOption) {
-  const installation = Array.isArray(job.installation) ? job.installation[0] : job.installation;
+  const installation = Array.isArray(job.installation)
+    ? job.installation[0]
+    : job.installation;
   return installation?.inspection_date ?? null;
 }
 
@@ -46,7 +51,8 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useSupabase();
-  const role = typeof user?.app_metadata?.role === "string" ? user.app_metadata.role : "";
+  const role =
+    typeof user?.app_metadata?.role === "string" ? user.app_metadata.role : "";
   const isMarkoutsUser = role === "markouts";
   const isInspectionUser = role === "inspection";
   const isScheduledJobsUser = isMarkoutsUser || isInspectionUser;
@@ -96,7 +102,7 @@ export default function HomeScreen() {
   weekEnd.setDate(weekEnd.getDate() + 7);
 
   const scheduledJobs = useMemo(
-    () => isScheduledJobsUser ? groupedJobs : [],
+    () => (isScheduledJobsUser ? groupedJobs : []),
     [groupedJobs, isScheduledJobsUser],
   );
   const tabs: ScheduledTab[] = ["All", "Today", "This Week"];
@@ -109,7 +115,9 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Text className="mb-1 text-2xl font-bold text-slate-900">Dashboard</Text>
+        <Text className="mb-1 text-2xl font-bold text-slate-900">
+          Dashboard
+        </Text>
         <Text className="mb-5 text-sm text-slate-500">
           Search for a job or select one assigned to you.
         </Text>
@@ -117,7 +125,11 @@ export default function HomeScreen() {
 
         {searchResultJob && (
           <View className="mb-6 mt-1 rounded-[22px] border border-[#E9E8F1] bg-white p-4">
-            <ActiveJobCard job={searchResultJob} relatedJobs={matchingJobs} isSearchResult />
+            <ActiveJobCard
+              job={searchResultJob}
+              relatedJobs={matchingJobs}
+              isSearchResult
+            />
             <Pressable
               className="items-center rounded-lg bg-[#5141A5] px-4 py-3"
               onPress={() => openForms(searchResultJob)}
@@ -131,7 +143,11 @@ export default function HomeScreen() {
           <View className="mb-6">
             <View className="mb-3 flex-row items-center justify-between">
               <Text className="text-md font-bold uppercase tracking-wider text-[#85849A]">
-                {isMarkoutsUser ? "Scheduled Markouts" : isInspectionUser ? "Scheduled Inspections" : "My Assigned Jobs"}
+                {isMarkoutsUser
+                  ? "Scheduled Markouts"
+                  : isInspectionUser
+                    ? "Scheduled Inspections"
+                    : "My Assigned Jobs"}
               </Text>
               {!isAssignedJobsLoading && (
                 <Text className="text-sm text-[#85849A]">
@@ -153,7 +169,9 @@ export default function HomeScreen() {
                     }}
                     className={`flex-1 items-center rounded-lg py-2.5 ${scheduledTab === tab ? "bg-white" : ""}`}
                   >
-                    <Text className={`w-full text-center text-sm font-semibold ${scheduledTab === tab ? "text-[#5141A5]" : "text-[#85849A]"}`}>
+                    <Text
+                      className={`w-full text-center text-sm font-semibold ${scheduledTab === tab ? "text-[#5141A5]" : "text-[#85849A]"}`}
+                    >
                       {tab}
                     </Text>
                   </Pressable>
@@ -164,11 +182,15 @@ export default function HomeScreen() {
             {isAssignedJobsLoading ? (
               <View className="items-center py-8">
                 <ActivityIndicator size="large" color="#6654D9" />
-                <Text className="mt-3 text-sm text-[#85849A]">Loading your jobs...</Text>
+                <Text className="mt-3 text-sm text-[#85849A]">
+                  Loading your jobs...
+                </Text>
               </View>
             ) : assignedJobsError && assignedJobs.length === 0 ? (
               <View className="rounded-xl border border-rose-200 bg-rose-50 p-4">
-                <Text className="font-semibold text-rose-700">{assignedJobsError}</Text>
+                <Text className="font-semibold text-rose-700">
+                  {assignedJobsError}
+                </Text>
                 <Pressable
                   className="mt-3 self-start rounded-lg bg-[#5141A5] px-4 py-2"
                   onPress={() => void refreshAssignedJobs(scheduledTab)}
@@ -176,7 +198,9 @@ export default function HomeScreen() {
                   <Text className="font-semibold text-white">Retry</Text>
                 </Pressable>
               </View>
-            ) : (isScheduledJobsUser ? scheduledJobs.length : groupedJobs.length) === 0 ? (
+            ) : (isScheduledJobsUser
+                ? scheduledJobs.length
+                : groupedJobs.length) === 0 ? (
               <View className="rounded-xl border border-[#E9E8F1] bg-white p-4">
                 <Text className="text-sm text-[#68677D]">
                   {isMarkoutsUser
@@ -195,80 +219,140 @@ export default function HomeScreen() {
                     </Text>
                   </View>
                 )}
-                {(isScheduledJobsUser ? scheduledJobs : groupedJobs).map(({ job, suffixes, variants }) => {
-                  const markoutDates = Array.from(
-                    new Map(
-                      variants.flatMap(({ sales_orders }) => {
-                        const order = Array.isArray(sales_orders) ? sales_orders[0] : sales_orders;
-                        return [
-                          order?.markout_date ? { date: order.markout_date, label: "First Markout" } : null,
-                          order?.second_markout_date ? { date: order.second_markout_date, label: "Second Markout" } : null,
-                        ].filter((item): item is { date: string; label: string } => Boolean(item));
-                      }).map((item) => [`${item.label}-${item.date}`, item] as const),
-                    ).values(),
-                  );
-                  const inspectionDates = Array.from(
-                    new Set(
-                      variants
-                        .map((variant) => getInspectionDate(variant))
-                        .filter((date): date is string => Boolean(date)),
-                    ),
-                  ).sort();
-                  const visibleDates = isMarkoutsUser
-                    ? markoutDates.filter(({ date }) => {
+                {(isScheduledJobsUser ? scheduledJobs : groupedJobs).map(
+                  ({ job, suffixes, variants }) => {
+                    const markoutDates = Array.from(
+                      new Map(
+                        variants
+                          .flatMap(({ sales_orders }) => {
+                            const order = Array.isArray(sales_orders)
+                              ? sales_orders[0]
+                              : sales_orders;
+                            return [
+                              order?.markout_date
+                                ? {
+                                    date: order.markout_date,
+                                    label: "First Markout",
+                                  }
+                                : null,
+                              order?.second_markout_date
+                                ? {
+                                    date: order.second_markout_date,
+                                    label: "Second Markout",
+                                  }
+                                : null,
+                            ].filter(
+                              (item): item is { date: string; label: string } =>
+                                Boolean(item),
+                            );
+                          })
+                          .map(
+                            (item) =>
+                              [`${item.label}-${item.date}`, item] as const,
+                          ),
+                      ).values(),
+                    );
+                    const inspectionDates = Array.from(
+                      new Set(
+                        variants
+                          .map((variant) => getInspectionDate(variant))
+                          .filter((date): date is string => Boolean(date)),
+                      ),
+                    ).sort();
+                    const visibleMarkoutDates = markoutDates.filter(
+                      ({ date }) => {
                         if (scheduledTab === "All") return true;
-                        if (scheduledTab === "Today") return localDateKey(date) === todayKey;
+                        if (scheduledTab === "Today") {
+                          return localDateKey(date) === todayKey;
+                        }
+
                         const value = parseLocalDate(date);
                         return value >= weekStart && value < weekEnd;
-                      })
-                    : inspectionDates.filter((date) => {
+                      },
+                    );
+
+                    const visibleInspectionDates = inspectionDates.filter(
+                      (date) => {
                         if (scheduledTab === "All") return true;
-                        if (scheduledTab === "Today") return localDateKey(date) === todayKey;
-                        const value = new Date(date);
+                        if (scheduledTab === "Today") {
+                          return localDateKey(date) === todayKey;
+                        }
+
+                        const value = parseLocalDate(date);
                         return value >= weekStart && value < weekEnd;
-                      });
+                      },
+                    );
 
-                  return (
-                    <Pressable
-                      key={`${job.id}-${job.job_number}`}
-                      className="mb-3 rounded-xl border border-[#E9E8F1] bg-white p-4 active:bg-[#F1EEFF]"
-                      onPress={() => openForms(job)}
-                    >
-                      <View className="mb-2 flex-row items-center justify-between">
-                        <View className="flex-row flex-wrap items-center gap-2">
-                          <View className="rounded-md border border-slate-900 bg-[#5141A5] px-2.5 py-1">
-                            <Text className="text-xs font-bold text-white">#{job.job_base_number}</Text>
-                          </View>
-                          {suffixes.length > 0 && (
-                            <View className="rounded border border-[#E9E8F1] bg-[#F1EEFF] px-2 py-1">
-                              <Text className="text-xs font-semibold text-[#68677D]">- {suffixes.join(", ")}</Text>
+                    return (
+                      <Pressable
+                        key={`${job.id}-${job.job_number}`}
+                        className="mb-3 rounded-xl border border-[#E9E8F1] bg-white p-4 active:bg-[#F1EEFF]"
+                        onPress={() => openForms(job)}
+                      >
+                        <View className="mb-2 flex-row items-center justify-between">
+                          <View className="flex-row flex-wrap items-center gap-2">
+                            <View className="rounded-md border border-slate-900 bg-[#5141A5] px-2.5 py-1">
+                              <Text className="text-xs font-bold text-white">
+                                #{job.job_base_number}
+                              </Text>
                             </View>
-                          )}
+                            {suffixes.length > 0 && (
+                              <View className="rounded border border-[#E9E8F1] bg-[#F1EEFF] px-2 py-1">
+                                <Text className="text-xs font-semibold text-[#68677D]">
+                                  - {suffixes.join(", ")}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text className="text-sm font-semibold text-blue-700">
+                            Select →
+                          </Text>
                         </View>
-                        <Text className="text-sm font-semibold text-blue-700">Select →</Text>
-                      </View>
-                      <Text className="text-sm font-semibold text-[#5141A5]">
-                        {job.sales_orders?.shipping_client_name || "Client not available"}
-                      </Text>
-                      <Text className="mt-1 text-sm text-[#85849A]">
-                        {[job.sales_orders?.shipping_street, job.sales_orders?.shipping_city].filter(Boolean).join(", ") || "Address not available"}
-                      </Text>
+                        <Text className="text-sm font-semibold text-[#5141A5]">
+                          {job.sales_orders?.shipping_client_name ||
+                            "Client not available"}
+                        </Text>
+                        <Text className="mt-1 text-sm text-[#85849A]">
+                          {[
+                            job.sales_orders?.shipping_street,
+                            job.sales_orders?.shipping_city,
+                          ]
+                            .filter(Boolean)
+                            .join(", ") || "Address not available"}
+                        </Text>
 
-                      {isMarkoutsUser && visibleDates.map(({ date, label }) => (
-                        <View key={`${job.id}-${label}-${date}`} className="mt-2 self-start rounded-lg border border-[#DDD7FA] bg-[#F5F2FF] px-3 py-2">
-                          <Text className="text-xs font-bold text-[#5141A5]">{label}</Text>
-                          <Text className="mt-0.5 text-sm font-semibold text-[#39306F]">{formatDate(date)}</Text>
-                        </View>
-                      ))}
-                      {isInspectionUser && visibleDates.map((date) => (
-                        <View key={`${job.id}-inspection-${date}`} className="mt-2 self-start rounded-lg border border-[#DDD7FA] bg-[#F5F2FF] px-3 py-2">
-                          <Text className="text-xs font-bold text-[#5141A5]">Scheduled Inspection</Text>
-                          <Text className="mt-0.5 text-sm font-semibold text-[#39306F]">{formatDate(date)}</Text>
-                        </View>
-                      ))}
-                    </Pressable>
-                  );
-                })}
+                        {isMarkoutsUser &&
+                          visibleMarkoutDates.map(({ date, label }) => (
+                            <View
+                              key={`${job.id}-${label}-${date}`}
+                              className="mt-2 self-start rounded-lg border border-[#DDD7FA] bg-[#F5F2FF] px-3 py-2"
+                            >
+                              <Text className="text-xs font-bold text-[#5141A5]">
+                                {label}
+                              </Text>
+                              <Text className="mt-0.5 text-sm font-semibold text-[#39306F]">
+                                {formatDate(date)}
+                              </Text>
+                            </View>
+                          ))}
+                        {isInspectionUser &&
+                          visibleInspectionDates.map((date) => (
+                            <View
+                              key={`${job.id}-inspection-${date}`}
+                              className="mt-2 self-start rounded-lg border border-[#DDD7FA] bg-[#F5F2FF] px-3 py-2"
+                            >
+                              <Text className="text-xs font-bold text-[#5141A5]">
+                                Scheduled Inspection
+                              </Text>
+                              <Text className="mt-0.5 text-sm font-semibold text-[#39306F]">
+                                {formatDate(date)}
+                              </Text>
+                            </View>
+                          ))}
+                      </Pressable>
+                    );
+                  },
+                )}
 
                 {isScheduledJobsUser && hasMoreAssignedJobs && (
                   <Pressable
@@ -279,7 +363,9 @@ export default function HomeScreen() {
                     {isLoadingMoreAssignedJobs ? (
                       <ActivityIndicator color="#6654D9" />
                     ) : (
-                      <Text className="font-semibold text-[#5141A5]">Load More</Text>
+                      <Text className="font-semibold text-[#5141A5]">
+                        Load More
+                      </Text>
                     )}
                   </Pressable>
                 )}
