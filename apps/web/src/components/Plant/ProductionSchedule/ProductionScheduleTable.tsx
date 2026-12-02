@@ -79,6 +79,53 @@ export default function ProductionScheduleTable() {
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
     useDisclosure(false);
   const [openItems, setOpenItems] = useState<string[]>([]);
+  const [detailsByDate, setDetailsByDate] = useState<Record<string, PlantTableData[]>>({});
+  const [loadingDates, setLoadingDates] = useState<string[]>([]);
+  const [hasMoreByDate, setHasMoreByDate] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setDetailsByDate({});
+    setHasMoreByDate({});
+    setOpenItems([]);
+  }, [activeFilters, pagination.pageIndex]);
+
+  const fetchDatePage = async (date: string, offset: number) => {
+    let query = supabase.from("plant_production_view").select("*");
+    query = date === "Unscheduled" ? query.is("wrap_date", null) : query.eq("wrap_date", date);
+    for (const { id, value } of activeFilters) {
+      const term = String(value || "").trim();
+      if (!term) continue;
+      if (id === "job_number") query = query.ilike("job_number", `%${term}%`);
+      if (id === "client") query = query.ilike("client_name", `%${term}%`);
+      if (id === "address") query = query.or(`shipping_street.ilike.%${term}%,shipping_city.ilike.%${term}%`);
+    }
+    const { data: rows, error } = await query
+      .order(sorting[0]?.id || "job_number", { ascending: sorting[0] ? !sorting[0].desc : true })
+      .order("job_number", { ascending: true })
+      .range(offset, offset + 49);
+    if (error) throw error;
+    const page = (rows || []) as PlantTableData[];
+    setDetailsByDate((current) => ({ ...current, [date]: offset === 0 ? page : [...(current[date] || []), ...page] }));
+    setHasMoreByDate((current) => ({ ...current, [date]: page.length === 50 }));
+  };
+
+  const handleAccordionChange = (next: string[]) => {
+    setOpenItems(next);
+    next.forEach((date) => {
+      if (detailsByDate[date] || loadingDates.includes(date)) return;
+      setLoadingDates((current) => [...current, date]);
+      fetchDatePage(date, 0)
+        .catch((err) => notifications.show({ title: "Unable to load jobs", message: err.message, color: "red" }))
+        .finally(() => setLoadingDates((current) => current.filter((item) => item !== date)));
+    });
+  };
+
+  const handleLoadMore = (date: string) => {
+    setLoadingDates((current) => [...current, date]);
+    fetchDatePage(date, detailsByDate[date]?.length || 0)
+      .catch((err) => notifications.show({ title: "Unable to load more jobs", message: err.message, color: "red" }))
+      .finally(() => setLoadingDates((current) => current.filter((item) => item !== date)));
+  };
 
   const handleJobClick = (id: number) => {
     setDrawerJobId(id);
@@ -100,7 +147,7 @@ export default function ProductionScheduleTable() {
     columnFilters: activeFilters,
     sorting,
   });
-  const tableData = (data?.data as PlantTableData[]) || [];
+  const tableData = Object.values(detailsByDate).flat();
   const totalCount = data?.count || 0;
   const pageCount = Math.ceil(totalCount / pagination.pageSize);
 
@@ -239,6 +286,9 @@ export default function ProductionScheduleTable() {
       });
     },
     onSettled: () => {
+      setDetailsByDate({});
+      setHasMoreByDate({});
+      setOpenItems([]);
       queryClient.invalidateQueries({ queryKey: ["plant_production_table"] });
       queryClient.invalidateQueries({ queryKey: ["plant_shipping_table"] });
     },
@@ -518,7 +568,11 @@ export default function ProductionScheduleTable() {
           </Anchor>
         ),
       }),
-      columnHelper.accessor("client_name", {
+      columnHelper.accessor("has_shipped", {
+      header: "Shipped", size: 70,
+      cell: (info) => <Center><Badge size="xs" color={info.getValue() ? "green" : "gray"}>{info.getValue() ? "Yes" : "No"}</Badge></Center>,
+    }),
+    columnHelper.accessor("client_name", {
         header: "Client",
         size: 130,
         cell: (info) => (
@@ -931,13 +985,7 @@ export default function ProductionScheduleTable() {
     );
   }, [table.getRowModel().rows]);
 
-  const sortedGroupKeys = useMemo(() => {
-    return Object.keys(groupedRows).sort((a, b) => {
-      if (a === "Unscheduled") return -1;
-      if (b === "Unscheduled") return 1;
-      return a.localeCompare(b);
-    });
-  }, [groupedRows]);
+  const sortedGroupKeys = (data?.groups || []).map((group) => group.date);
 
   if (!isAuthenticated || isLoading)
     return (
@@ -1091,7 +1139,7 @@ export default function ProductionScheduleTable() {
           },
         }}
       >
-        {table.getRowModel().rows.length === 0 ? (
+        {(data?.groups?.length ?? 0) === 0 ? (
           <Center py="xl">
             <Text c="dimmed">No jobs found.</Text>
           </Center>
@@ -1101,7 +1149,7 @@ export default function ProductionScheduleTable() {
               variant="contained"
               multiple
               value={openItems}
-              onChange={setOpenItems}
+              onChange={handleAccordionChange}
               style={{ minWidth: "1600px" }}
               styles={{
                 item: { marginBottom: 10, border: "1px solid #e0e0e0" },
@@ -1110,7 +1158,7 @@ export default function ProductionScheduleTable() {
               }}
             >
               {sortedGroupKeys.map((wrapDate) => {
-                const jobsInGroup = [...groupedRows[wrapDate]].sort((a, b) => {
+                const jobsInGroup = [...(groupedRows[wrapDate] || [])].sort((a, b) => {
                   const jobA = a.original.job_number || "";
                   const jobB = b.original.job_number || "";
                   return jobA.localeCompare(jobB, undefined, {
@@ -1123,16 +1171,9 @@ export default function ProductionScheduleTable() {
                 const isPastDue =
                   !isUnscheduled && dayjs(wrapDate).isBefore(dayjs(), "day");
 
-                const uniqueJobCount = new Set(
-                  jobsInGroup.map((r) => {
-                    const val = r.original.job_number || "";
-                    return val.split("-")[0].trim();
-                  }),
-                ).size;
-                const totalBoxes = jobsInGroup.reduce((sum, row) => {
-                  const currentBoxCount = row.original.cabinet_box ?? 0;
-                  return sum + currentBoxCount;
-                }, 0);
+                const groupSummary = data?.groups.find((group) => group.date === wrapDate);
+                const uniqueJobCount = groupSummary?.count || 0;
+                const totalBoxes = groupSummary?.boxes || 0;
 
                 return (
                   <Accordion.Item key={wrapDate} value={wrapDate}>
@@ -1264,6 +1305,7 @@ export default function ProductionScheduleTable() {
                             })}
                           </Table.Tbody>
                         </Table>
+                        {hasMoreByDate[wrapDate] && <Group justify="center" py="sm"><Button variant="light" color="violet" loading={loadingDates.includes(wrapDate)} onClick={() => handleLoadMore(wrapDate)}>Load more jobs</Button></Group>}</>
                       ) : (
                         <div style={{ minHeight: "50px" }} />
                       )}
