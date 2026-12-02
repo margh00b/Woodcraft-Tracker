@@ -84,19 +84,8 @@ export default function PlantShippingTable() {
   ]);
 
   const [inputFilters, setInputFilters] = useState<ColumnFiltersState>([]);
-  const [activeFilters, setActiveFilters] = useState<ColumnFiltersState>([
-    {
-      id: "ship_date_range",
-      value: [
-        dayjs().subtract(1, "day").toDate(),
-        dayjs().add(7, "day").toDate(),
-      ],
-    },
-  ]);
-  const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([
-    dayjs().subtract(1, "day").toDate(),
-    dayjs().add(7, "day").toDate(),
-  ]);
+  const [activeFilters, setActiveFilters] = useState<ColumnFiltersState>([]);
+  const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([null, null]);
   const [showPrior, setShowPrior] = useState(false);
   const [drawerJobId, setDrawerJobId] = useState<number | null>(null);
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
@@ -1016,7 +1005,7 @@ export default function PlantShippingTable() {
                             {jobsInGroup.map((row) => {
                               const isShipped = !!row.original.has_shipped;
                               return (
-                                <Table.Tr key={row.id}>
+                                <Table.Tr key={row.id} style={isShipped ? { backgroundColor: "#d1fae5" } : undefined}>
                                   {row
                                     .getVisibleCells()
                                     .slice(1)
@@ -1025,6 +1014,7 @@ export default function PlantShippingTable() {
                                         key={cell.id}
                                         style={{
                                           width: cell.column.getSize(),
+                                          backgroundColor: isShipped ? "#d1fae5" : undefined,
                                           whiteSpace: "nowrap",
                                           overflow: "hidden",
                                           textOverflow: "ellipsis",

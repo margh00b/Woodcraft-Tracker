@@ -66,16 +66,17 @@ export function usePlantShippingTable({
     queryFn: async () => {
       let dateQuery = supabase
         .from("plant_shipping_view")
-        .select("ship_schedule")
-        .not("ship_schedule", "is", null);
+        .select("ship_schedule");
 
       dateQuery = applyFilters(dateQuery);
 
       const { data: dateRows, error: dateError } = await dateQuery;
       if (dateError) throw new Error(dateError.message);
-      const uniqueDates = Array.from(
-        new Set(dateRows.map((r) => r.ship_schedule))
-      ).sort();
+      const uniqueDates = Array.from(new Set<string | null>((dateRows ?? []).map((r) => r.ship_schedule))).sort((a, b) => {
+        if (a === null) return 1;
+        if (b === null) return -1;
+        return a.localeCompare(b);
+      });
 
       const from = pagination.pageIndex * pagination.pageSize;
       const to = from + pagination.pageSize;
@@ -85,12 +86,16 @@ export function usePlantShippingTable({
         return { data: [], count: 0 };
       }
 
-      let jobQuery = supabase
-        .from("plant_shipping_view")
-        .select("*")
-        .in("ship_schedule", targetDates)
-        .not("ship_schedule", "is", null)
-        .is("installation_completed", null);
+      const nonNullDates = targetDates.filter((date): date is string => date !== null);
+      const includesUnscheduled = targetDates.includes(null);
+      let jobQuery = supabase.from("plant_shipping_view").select("*");
+      if (includesUnscheduled && nonNullDates.length) {
+        jobQuery = jobQuery.or(`ship_schedule.is.null,ship_schedule.in.(${nonNullDates.join(",")})`);
+      } else if (includesUnscheduled) {
+        jobQuery = jobQuery.is("ship_schedule", null);
+      } else {
+        jobQuery = jobQuery.in("ship_schedule", nonNullDates);
+      }
 
       jobQuery = applyFilters(jobQuery);
 
