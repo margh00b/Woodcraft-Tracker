@@ -391,7 +391,7 @@ export default function ProductionScheduleTable() {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
 
     let filters = inputFilters.filter((f) => f.id !== "wrap_date_range");
-    if (dateRange[0] && dateRange[1]) {
+    if (dateRange[0] || dateRange[1]) {
       filters.push({ id: "wrap_date_range", value: dateRange });
     }
 
@@ -1068,7 +1068,9 @@ export default function ProductionScheduleTable() {
                 leftSection={<FaCalendarAlt size={12} />}
               >
                 {dayjs(dateRange[0]).format("MMM D")} -{" "}
-                {dayjs(dateRange[1]).format("MMM D, YYYY")}
+                {dayjs(dateRange[1]).format("YYYY-MM-DD") === "2099-12-31"
+                  ? "Onwards"
+                  : dayjs(dateRange[1]).format("MMM D, YYYY")}
               </Badge>
             )}
           </Stack>
@@ -1117,6 +1119,40 @@ export default function ProductionScheduleTable() {
 
               <DatePickerInput
                 type="range"
+                presets={[
+                  {
+                    label: "Today onwards",
+                    value: [dayjs().format("YYYY-MM-DD"), "2099-12-31"],
+                  },
+                  {
+                    label: "This week",
+                    value: [
+                      dayjs().startOf("week").format("YYYY-MM-DD"),
+                      dayjs().endOf("week").format("YYYY-MM-DD"),
+                    ],
+                  },
+                  {
+                    label: "This month",
+                    value: [
+                      dayjs().startOf("month").format("YYYY-MM-DD"),
+                      dayjs().endOf("month").format("YYYY-MM-DD"),
+                    ],
+                  },
+                  {
+                    label: "This year",
+                    value: [
+                      dayjs().startOf("year").format("YYYY-MM-DD"),
+                      dayjs().endOf("year").format("YYYY-MM-DD"),
+                    ],
+                  },
+                  {
+                    label: "Last 30 days",
+                    value: [
+                      dayjs().subtract(30, "day").format("YYYY-MM-DD"),
+                      dayjs().format("YYYY-MM-DD"),
+                    ],
+                  },
+                ]}
                 allowSingleDateInRange
                 label="Wrap Date Range"
                 placeholder="Pick dates range"
