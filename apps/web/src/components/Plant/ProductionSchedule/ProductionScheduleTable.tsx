@@ -317,13 +317,29 @@ export default function ProductionScheduleTable() {
       });
     },
     onSettled: () => {
-      setDetailsByDate({});
-      setHasMoreByDate({});
-      setOpenItems([]);
       queryClient.invalidateQueries({ queryKey: ["plant_production_table"] });
       queryClient.invalidateQueries({ queryKey: ["plant_shipping_table"] });
     },
+
     onSuccess: (_, variables) => {
+      const timestamp = variables.currentValue
+        ? null
+        : new Date().toISOString();
+
+      setDetailsByDate((current) => {
+        const updated = { ...current };
+
+        Object.keys(updated).forEach((date) => {
+          updated[date] = updated[date].map((row) =>
+            row.prod_id === variables.prodId
+              ? { ...row, [variables.field]: timestamp }
+              : row,
+          );
+        });
+
+        return updated;
+      });
+
       notifications.show({
         title: "Updated",
         message: `Production status updated for ${
@@ -1085,7 +1101,6 @@ export default function ProductionScheduleTable() {
           Print Preview
         </Button>*/}
       </Group>
-
       <Accordion variant="contained" radius="md" mb="md" defaultValue="filters">
         <Accordion.Item value="filters">
           <Accordion.Control icon={<FaSearch size={16} />}>
