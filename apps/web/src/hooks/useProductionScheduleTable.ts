@@ -24,11 +24,24 @@ export function useProductionScheduleTable({
   const { supabase, isAuthenticated } = useSupabase();
 
   const applyFilters = (query: any) => {
-    const showPriorFilter = columnFilters.find((f) => f.id === "show_prior");
-    const showPrior = showPriorFilter ? Boolean(showPriorFilter.value) : false;
+    const showPrior = Boolean(
+      columnFilters.find((f) => f.id === "show_prior")?.value,
+    );
+    const hasDateRange = columnFilters.some(
+      (f) =>
+        f.id === "wrap_date_range" &&
+        Array.isArray(f.value) &&
+        f.value[0] &&
+        f.value[1],
+    );
 
-    columnFilters.forEach((filter) => {
-      const { id, value } = filter;
+    // Default: cap past dates to 1 year ago (while keeping null/unscheduled dates) unless "Show Prior" is enabled
+    if (!showPrior && !hasDateRange) {
+      const oneYearAgo = dayjs().subtract(1, "year").format("YYYY-MM-DD");
+      query = query.or(`wrap_date.gte.${oneYearAgo},wrap_date.is.null`);
+    }
+
+    columnFilters.forEach(({ id, value }) => {
       if (id === "show_prior") return;
 
       if (id === "wrap_date_range" && Array.isArray(value)) {
@@ -42,10 +55,8 @@ export function useProductionScheduleTable({
         return;
       }
 
-      const valStr = String(value);
+      const valStr = String(value || "").trim();
       if (!valStr) return;
-
-      const col = id === "client" ? "client_name" : id;
 
       switch (id) {
         case "job_number":
@@ -56,59 +67,67 @@ export function useProductionScheduleTable({
           break;
         case "address":
           query = query.or(
-            `shipping_street.ilike.%${valStr}%,shipping_city.ilike.%${valStr}%`
+            `shipping_street.ilike.%${valStr}%,shipping_city.ilike.%${valStr}%`,
           );
           break;
       }
     });
+
     return query;
   };
 
   return useQuery({
     queryKey: ["plant_production_table", pagination, columnFilters, sorting],
     queryFn: async () => {
-      let dateQuery = supabase
-        .from("plant_production_view")
-        .select("wrap_date")
-        .not("has_shipped", "is", true)
-        .not("wrap_date", "is", null);
+      const baseDateQuery = applyFilters(
+        supabase.from("plant_production_view").select("wrap_date"),
+      );
 
-      dateQuery = applyFilters(dateQuery);
-
-      const { data: dateRows, error: dateError } = await dateQuery;
+      const { data: dateRows, error: dateError } = await baseDateQuery;
       if (dateError) throw new Error(dateError.message);
 
-      const uniqueDates = Array.from(
-        new Set(dateRows.map((r) => r.wrap_date))
-      ).sort();
+      const uniqueDates: (string | null)[] = Array.from(
+        new Set<string | null>(
+          (dateRows ?? []).map(
+            (r: { wrap_date: string | null }) => r.wrap_date,
+          ),
+        ),
+      ).sort((a, b) => {
+        if (a === null) return -1;
+        if (b === null) return 1;
+        return a.localeCompare(b);
+      });
 
       const from = pagination.pageIndex * pagination.pageSize;
-      const to = from + pagination.pageSize;
-      const targetDates = uniqueDates.slice(from, to);
+      const targetDates = uniqueDates.slice(from, from + pagination.pageSize);
 
       if (targetDates.length === 0) {
         return { data: [], count: 0 };
       }
 
-      let jobQuery = supabase
-        .from("plant_production_view")
-        .select("*")
-        .not("has_shipped", "is", true)
-        .not("wrap_date", "is", null)
-        .in("wrap_date", targetDates);
+      const nonNullDates = targetDates.filter((d): d is string => d !== null);
+      const hasNullDate = targetDates.includes(null);
 
-      jobQuery = applyFilters(jobQuery);
+      let jobQuery = applyFilters(
+        supabase.from("plant_production_view").select("*"),
+      );
 
-      if (sorting.length > 0) {
-        const { id, desc } = sorting[0];
-        jobQuery = jobQuery
-          .order(id, { ascending: !desc })
-          .order("job_number", { ascending: true });
+      if (hasNullDate && nonNullDates.length > 0) {
+        jobQuery = jobQuery.or(
+          `wrap_date.is.null,wrap_date.in.(${nonNullDates.join(",")})`,
+        );
+      } else if (hasNullDate) {
+        jobQuery = jobQuery.is("wrap_date", null);
       } else {
-        jobQuery = jobQuery
-          .order("wrap_date", { ascending: true })
-          .order("job_number", { ascending: true });
+        jobQuery = jobQuery.in("wrap_date", nonNullDates);
       }
+
+      const sortField = sorting.length > 0 ? sorting[0].id : "wrap_date";
+      const sortAsc = sorting.length > 0 ? !sorting[0].desc : true;
+
+      jobQuery = jobQuery
+        .order(sortField, { ascending: sortAsc })
+        .order("job_number", { ascending: true });
 
       const { data: jobs, error: jobError } = await jobQuery;
       if (jobError) throw new Error(jobError.message);

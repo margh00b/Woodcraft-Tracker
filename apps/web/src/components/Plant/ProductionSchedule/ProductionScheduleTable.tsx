@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   createColumnHelper,
@@ -68,18 +68,10 @@ export default function ProductionScheduleTable() {
   ]);
 
   const [inputFilters, setInputFilters] = useState<ColumnFiltersState>([]);
-  const [activeFilters, setActiveFilters] = useState<ColumnFiltersState>([
-    {
-      id: "wrap_date_range",
-      value: [
-        dayjs().subtract(1, "day").toDate(),
-        dayjs().add(7, "day").toDate(),
-      ],
-    },
-  ]);
+  const [activeFilters, setActiveFilters] = useState<ColumnFiltersState>([]);
   const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([
-    dayjs().subtract(1, "day").toDate(),
-    dayjs().add(7, "day").toDate(),
+    null,
+    null,
   ]);
   const [showPrior, setShowPrior] = useState(false);
   const [pdfOpened, { open: openPdf, close: closePdf }] = useDisclosure(false);
@@ -314,13 +306,11 @@ export default function ProductionScheduleTable() {
   const getInputFilterValue = (id: string) => {
     return (inputFilters.find((f) => f.id === id)?.value as string) || "";
   };
-
   const handleApplyFilters = () => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
 
-    let filters = [...inputFilters];
+    let filters = inputFilters.filter((f) => f.id !== "wrap_date_range");
     if (dateRange[0] && dateRange[1]) {
-      filters = filters.filter((f) => f.id !== "wrap_date_range");
       filters.push({ id: "wrap_date_range", value: dateRange });
     }
 
@@ -329,7 +319,6 @@ export default function ProductionScheduleTable() {
 
     setActiveFilters(filters);
   };
-
   const handleClearFilters = () => {
     setInputFilters([]);
     setActiveFilters([]);
@@ -911,7 +900,7 @@ export default function ProductionScheduleTable() {
     );
 
     return [...commonStart, ...actualsCols, ...commonEnd];
-  }, [subRole, toggleWrapMutation, updateProductionMutation]);
+  }, [userRole, subRole, toggleWrapMutation, updateProductionMutation]);
 
   const table = useReactTable({
     data: tableData,
@@ -933,7 +922,7 @@ export default function ProductionScheduleTable() {
         const job = row.original;
         const wrapDate = job.wrap_date
           ? dayjs(job.wrap_date).format("YYYY-MM-DD")
-          : "No Date";
+          : "Unscheduled";
         if (!acc[wrapDate]) acc[wrapDate] = [];
         acc[wrapDate].push(row);
         return acc;
@@ -944,8 +933,8 @@ export default function ProductionScheduleTable() {
 
   const sortedGroupKeys = useMemo(() => {
     return Object.keys(groupedRows).sort((a, b) => {
-      if (a === "No Date") return 1;
-      if (b === "No Date") return -1;
+      if (a === "Unscheduled") return -1;
+      if (b === "Unscheduled") return 1;
       return a.localeCompare(b);
     });
   }, [groupedRows]);
@@ -1009,7 +998,7 @@ export default function ProductionScheduleTable() {
         </Button>
       </Group>
 
-      <Accordion variant="contained" radius="md" mb="md">
+      <Accordion variant="contained" radius="md" mb="md" defaultValue="filters">
         <Accordion.Item value="filters">
           <Accordion.Control icon={<FaSearch size={16} />}>
             Filters
@@ -1057,7 +1046,15 @@ export default function ProductionScheduleTable() {
               <Switch
                 label="Show Prior"
                 checked={showPrior}
-                onChange={(e) => setShowPrior(e.currentTarget.checked)}
+                onChange={(e) => {
+                  const checked = e.currentTarget.checked;
+                  setShowPrior(checked);
+                  setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                  setActiveFilters((prev) => [
+                    ...prev.filter((f) => f.id !== "show_prior"),
+                    { id: "show_prior", value: checked },
+                  ]);
+                }}
                 color="violet"
                 size="md"
                 mb={8}
@@ -1121,8 +1118,11 @@ export default function ProductionScheduleTable() {
                     sensitivity: "base",
                   });
                 });
+                const isUnscheduled = wrapDate === "Unscheduled";
                 const isOpen = openItems.includes(wrapDate);
-                const isPastDue = dayjs(wrapDate).isBefore(dayjs(), "day");
+                const isPastDue =
+                  !isUnscheduled && dayjs(wrapDate).isBefore(dayjs(), "day");
+
                 const uniqueJobCount = new Set(
                   jobsInGroup.map((r) => {
                     const val = r.original.job_number || "";
@@ -1139,14 +1139,20 @@ export default function ProductionScheduleTable() {
                     <Accordion.Control>
                       <Group gap="md">
                         <FaCalendarAlt size={16} />
-                        <Text fw={700} size="md">
-                          Wrap Date:{" "}
-                          <span
-                            style={{ color: isPastDue ? "red" : "#4A00E0" }}
-                          >
-                            {wrapDate}
-                          </span>
-                        </Text>
+                        {isUnscheduled ? (
+                          <Text fw={700} size="md" c="orange">
+                            Unscheduled
+                          </Text>
+                        ) : (
+                          <Text fw={700} size="md">
+                            Wrap Date:{" "}
+                            <span
+                              style={{ color: isPastDue ? "red" : "#4A00E0" }}
+                            >
+                              {wrapDate}
+                            </span>
+                          </Text>
+                        )}
                         <Badge variant="light" color="black">
                           {uniqueJobCount} Jobs
                         </Badge>
