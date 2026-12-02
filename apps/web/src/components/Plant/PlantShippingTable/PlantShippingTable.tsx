@@ -812,14 +812,14 @@ export default function PlantShippingTable() {
             )}
           </Stack>
         </Group>
-        <Button
+        {/* <Button
           variant="outline"
           color="violet"
           onClick={handlePrintPreview}
           leftSection={<FaPrint size={14} />}
         >
           Print Preview
-        </Button>
+        </Button> */}
       </Group>
 
       <Accordion variant="contained" radius="md" mb="md">
