@@ -131,7 +131,7 @@ export async function useAssignedJobs(
       "job_base_number, installation!fk_installation_id!inner(installer_id, installation_completed)",
     )
     .eq("installation.installer_id", installer.installer_id)
-    .not("installation.installation_completed", "is", null)
+    .is("installation.installation_completed", null)
     .eq("is_active", true);
 
   if (assignedError) throw assignedError;
