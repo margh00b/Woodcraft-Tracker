@@ -19,14 +19,14 @@ const PDFViewer = dynamic(
         <Loader color="violet" />
       </Center>
     ),
-  }
+  },
 );
 
 interface ProductionPdfPreviewModalProps {
   opened: boolean;
   onClose: () => void;
   data: Views<"plant_production_view">[];
-  dateRange: [Date | null, Date | null];
+  dateRange: [string | null, string | null];
 }
 
 export default function ProductionPdfPreviewModal({
@@ -36,12 +36,15 @@ export default function ProductionPdfPreviewModal({
   dateRange,
 }: ProductionPdfPreviewModalProps) {
   const formattedData: ShippingReportJob[] = useMemo(() => {
+    if (!opened) return [];
     return formatProductionScheduleData(data);
-  }, [data]);
-  const memoizedPreview = useMemo(
-    () => (
+  }, [opened, data]);
+
+  const memoizedPreview = useMemo(() => {
+    if (!opened) return null;
+    return (
       <PDFViewer
-        key={Math.random()}
+        key={`${dateRange[0]}-${dateRange[1]}-${formattedData.length}`}
         style={{ width: "100%", height: "100%", border: "none" }}
       >
         <ProductionSchedulePdf
@@ -50,9 +53,9 @@ export default function ProductionPdfPreviewModal({
           endDate={dateRange[1]}
         />
       </PDFViewer>
-    ),
-    [formattedData, dateRange]
-  );
+    );
+  }, [opened, formattedData, dateRange]);
+
   return (
     <Modal
       opened={opened}

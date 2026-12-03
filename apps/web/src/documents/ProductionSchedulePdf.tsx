@@ -215,8 +215,8 @@ export const ProductionSchedulePdf = ({
   endDate,
 }: {
   data: ShippingReportJob[];
-  startDate: Date | null;
-  endDate: Date | null;
+  startDate: string | null;
+  endDate: string | null;
 }) => {
   const grouped = data.reduce(
     (acc, job) => {

@@ -33,6 +33,7 @@ import {
   Anchor,
   Menu,
   Switch,
+  Grid,
 } from "@mantine/core";
 import { DatePickerInput } from "@mantine/dates";
 import {
@@ -68,10 +69,16 @@ export default function ProductionScheduleTable() {
   ]);
 
   const [inputFilters, setInputFilters] = useState<ColumnFiltersState>([]);
-  const [activeFilters, setActiveFilters] = useState<ColumnFiltersState>([]);
-  const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([
-    null,
-    null,
+  const defaultStart = dayjs().subtract(2, "month").format("YYYY-MM-DD");
+  const defaultEnd = "2099-12-31";
+
+  const [dateRange, setDateRange] = useState<[string | null, string | null]>([
+    defaultStart,
+    defaultEnd,
+  ]);
+  const [activeFilters, setActiveFilters] = useState<ColumnFiltersState>([
+    { id: "wrap_date_range", value: [defaultStart, defaultEnd] },
+    { id: "show_prior", value: false },
   ]);
   const [showPrior, setShowPrior] = useState(false);
   const [pdfOpened, { open: openPdf, close: closePdf }] = useDisclosure(false);
@@ -244,6 +251,20 @@ export default function ProductionScheduleTable() {
       queryClient.invalidateQueries({ queryKey: ["plant_shipping_table"] });
     },
     onSuccess: (_, variables) => {
+      const timestamp = variables.currentStatus
+        ? null
+        : new Date().toISOString();
+      setDetailsByDate((current) => {
+        const updated = { ...current };
+        Object.keys(updated).forEach((date) => {
+          updated[date] = updated[date].map((row) =>
+            row.installation_id === variables.installId
+              ? { ...row, wrap_completed: timestamp }
+              : row,
+          );
+        });
+        return updated;
+      });
       notifications.show({
         title: "Updated",
         message: `Wrap status updated for ${variables.jobNumber || "job"}`,
@@ -1107,97 +1128,110 @@ export default function ProductionScheduleTable() {
             Filters
           </Accordion.Control>
           <Accordion.Panel>
-            <SimpleGrid cols={5} spacing="md">
-              <TextInput
-                label="Job Number"
-                placeholder="Search..."
-                value={getInputFilterValue("job_number")}
-                onChange={(e) =>
-                  setInputFilterValue("job_number", e.target.value)
-                }
-                onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
-              />
-              <TextInput
-                label="Client Name"
-                placeholder="Search..."
-                value={getInputFilterValue("client")}
-                onChange={(e) => setInputFilterValue("client", e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
-              />
-              <TextInput
-                label="Address"
-                placeholder="Street, City..."
-                value={getInputFilterValue("address")}
-                onChange={(e) => setInputFilterValue("address", e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
-              />
+            <Grid gutter="md" align="flex-end">
+              <Grid.Col span={2}>
+                <TextInput
+                  label="Job Number"
+                  placeholder="Search..."
+                  value={getInputFilterValue("job_number")}
+                  onChange={(e) =>
+                    setInputFilterValue("job_number", e.target.value)
+                  }
+                  onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
+                />
+              </Grid.Col>
 
-              <DatePickerInput
-                type="range"
-                presets={[
-                  {
-                    label: "Today onwards",
-                    value: [dayjs().format("YYYY-MM-DD"), "2099-12-31"],
-                  },
-                  {
-                    label: "This week",
-                    value: [
-                      dayjs().startOf("week").format("YYYY-MM-DD"),
-                      dayjs().endOf("week").format("YYYY-MM-DD"),
-                    ],
-                  },
-                  {
-                    label: "This month",
-                    value: [
-                      dayjs().startOf("month").format("YYYY-MM-DD"),
-                      dayjs().endOf("month").format("YYYY-MM-DD"),
-                    ],
-                  },
-                  {
-                    label: "This year",
-                    value: [
-                      dayjs().startOf("year").format("YYYY-MM-DD"),
-                      dayjs().endOf("year").format("YYYY-MM-DD"),
-                    ],
-                  },
-                  {
-                    label: "Last 30 days",
-                    value: [
-                      dayjs().subtract(30, "day").format("YYYY-MM-DD"),
-                      dayjs().format("YYYY-MM-DD"),
-                    ],
-                  },
-                ]}
-                allowSingleDateInRange
-                label="Wrap Date Range"
-                placeholder="Pick dates range"
-                value={dateRange}
-                onChange={(val) =>
-                  setDateRange(val as unknown as [Date | null, Date | null])
-                }
-                clearable
-                leftSection={<FaCalendarAlt size={14} />}
-                onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
-                style={{ flex: 1 }}
-              />
-              <Switch
-                label="Show Prior"
-                checked={showPrior}
-                onChange={(e) => {
-                  const checked = e.currentTarget.checked;
-                  setShowPrior(checked);
-                  setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-                  setActiveFilters((prev) => [
-                    ...prev.filter((f) => f.id !== "show_prior"),
-                    { id: "show_prior", value: checked },
-                  ]);
-                }}
-                color="violet"
-                size="md"
-                mb={8}
-                style={{ display: "flex", alignItems: "flex-end" }}
-              />
-            </SimpleGrid>
+              <Grid.Col span={2}>
+                <TextInput
+                  label="Client Name"
+                  placeholder="Search..."
+                  value={getInputFilterValue("client")}
+                  onChange={(e) =>
+                    setInputFilterValue("client", e.target.value)
+                  }
+                  onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
+                />
+              </Grid.Col>
+
+              <Grid.Col span={2}>
+                <TextInput
+                  label="Address"
+                  placeholder="Street, City..."
+                  value={getInputFilterValue("address")}
+                  onChange={(e) =>
+                    setInputFilterValue("address", e.target.value)
+                  }
+                  onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
+                />
+              </Grid.Col>
+
+              <Grid.Col span={4}>
+                <DatePickerInput
+                  type="range"
+                  presets={[
+                    {
+                      label: "Today onwards",
+                      value: [dayjs().format("YYYY-MM-DD"), "2099-12-31"],
+                    },
+                    {
+                      label: "This week",
+                      value: [
+                        dayjs().startOf("week").format("YYYY-MM-DD"),
+                        dayjs().endOf("week").format("YYYY-MM-DD"),
+                      ],
+                    },
+                    {
+                      label: "This month",
+                      value: [
+                        dayjs().startOf("month").format("YYYY-MM-DD"),
+                        dayjs().endOf("month").format("YYYY-MM-DD"),
+                      ],
+                    },
+                    {
+                      label: "This year",
+                      value: [
+                        dayjs().startOf("year").format("YYYY-MM-DD"),
+                        dayjs().endOf("year").format("YYYY-MM-DD"),
+                      ],
+                    },
+                    {
+                      label: "Last 30 days",
+                      value: [
+                        dayjs().subtract(30, "day").format("YYYY-MM-DD"),
+                        dayjs().format("YYYY-MM-DD"),
+                      ],
+                    },
+                  ]}
+                  allowSingleDateInRange
+                  label="Wrap Date Range"
+                  placeholder="Pick dates range"
+                  value={dateRange}
+                  onChange={setDateRange}
+                  clearable
+                  leftSection={<FaCalendarAlt size={14} />}
+                  onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
+                />
+              </Grid.Col>
+
+              <Grid.Col span={2}>
+                <Switch
+                  label="Show Prior"
+                  checked={showPrior}
+                  onChange={(e) => {
+                    const checked = e.currentTarget.checked;
+                    setShowPrior(checked);
+                    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                    setActiveFilters((prev) => [
+                      ...prev.filter((f) => f.id !== "show_prior"),
+                      { id: "show_prior", value: checked },
+                    ]);
+                  }}
+                  color="violet"
+                  size="md"
+                  mb={6}
+                />
+              </Grid.Col>
+            </Grid>
             <Group justify="flex-end" mt="md">
               <Button variant="default" onClick={handleClearFilters}>
                 Clear Filters
