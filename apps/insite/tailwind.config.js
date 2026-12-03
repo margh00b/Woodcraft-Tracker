@@ -6,7 +6,7 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Figtree_400Regular"],
+        sans: ["Quicksand_400Regular"],
       },
       colors: {
         primary: {

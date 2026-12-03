@@ -9,20 +9,20 @@ import TopBar from "@/components/TopBar/TopBar";
 import toCapitalize from "@/utils/capitalize";
 import {
   useFonts,
-  Figtree_400Regular,
-  Figtree_500Medium,
-  Figtree_600SemiBold,
-  Figtree_700Bold,
-} from "@expo-google-fonts/figtree";
+  Quicksand_400Regular,
+  Quicksand_500Medium,
+  Quicksand_600SemiBold,
+  Quicksand_700Bold,
+} from "@expo-google-fonts/quicksand";
 export default function AppShell() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const segments = useSegments();
   const [fontsLoaded] = useFonts({
-    Figtree_400Regular,
-    Figtree_500Medium,
-    Figtree_600SemiBold,
-    Figtree_700Bold,
+    Quicksand_400Regular,
+    Quicksand_500Medium,
+    Quicksand_600SemiBold,
+    Quicksand_700Bold,
   });
   const { supabase, session, user, isAuthenticated, isLoading } = useSupabase();
 
