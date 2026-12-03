@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter } from "expo-router";
 import FlhaList from "@/components/Flha/FlhaList/FlhaList";
 import { useJob } from "@/context/JobContext";
 
@@ -17,24 +17,34 @@ export default function FlhaScreen() {
   };
 
   return (
-    <View className="flex-1 bg-slate-50">
-      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-slate-200">
+    <View className="flex-1 bg-[#F1F1F7]">
+      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
-          className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200"
+          className="px-3 py-2 rounded-xl bg-[#F1EEFF] border border-[#E4DFFF]"
           onPress={() => router.back()}
         >
-          <Text className="text-slate-700 font-medium text-md">← Back</Text>
+          <Text className="text-[#5141A5] font-semibold">← Back</Text>
         </Pressable>
-        <Text className="text-lg font-bold text-slate-900">FLHA Forms</Text>
+        <Text className="text-lg font-bold text-[#17152D]">FLHA Forms</Text>
         <View className="w-12" />
       </View>
 
       <ScrollView
         className="flex-1 px-5 pt-4"
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 30 }}
       >
+        <View className="mb-5 rounded-2xl border border-[#DDD7FF] bg-white p-4">
+          <Text className="text-lg font-bold text-[#302D4B]">
+            Field Level Hazard Assessments
+          </Text>
+          <Text className="mt-1 text-sm leading-5 text-[#77758D]">
+            Review previous submissions or create a new site safety assessment.
+          </Text>
+        </View>
+
         {!selectedJob && (
-          <View className="bg-amber-50 border border-amber-200 p-4 rounded-xl mb-5 shadow-sm">
+          <View className="bg-amber-50 border border-amber-200 p-4 rounded-2xl mb-5">
             <Text className="text-sm font-bold text-amber-800 mb-1">
               No Job Selected
             </Text>
@@ -43,7 +53,7 @@ export default function FlhaScreen() {
               assessments.
             </Text>
             <Pressable
-              className="bg-amber-600 py-2 px-3 rounded-lg self-start"
+              style={{ backgroundColor: "#B45309", padding: 10, borderRadius: 10, alignSelf: "flex-start" }}
               onPress={() => router.replace("/")}
             >
               <Text className="text-xs font-semibold text-white">
@@ -54,15 +64,25 @@ export default function FlhaScreen() {
         )}
 
         <View className="flex-row justify-between items-center mb-4">
-          <Text className="text-md font-bold text-slate-500 uppercase tracking-wider">
-            Past Submissions
+          <Text className="text-sm font-bold text-[#85849A] uppercase tracking-wider">
+            Past submissions
           </Text>
           {selectedJob && (
             <Pressable
               onPress={handleCreateNew}
-              className="bg-slate-900 px-6 py-2 rounded-lg shadow-sm active:opacity-80"
+              style={{
+                backgroundColor: "#5141A5",
+                paddingHorizontal: 16,
+                paddingVertical: 11,
+                borderRadius: 12,
+                shadowColor: "#5141A5",
+                shadowOpacity: 0.16,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 3 },
+                elevation: 2,
+              }}
             >
-              <Text className="text-white text-md font-bold">+ New Form</Text>
+              <Text className="text-white text-sm font-bold">+ New form</Text>
             </Pressable>
           )}
         </View>

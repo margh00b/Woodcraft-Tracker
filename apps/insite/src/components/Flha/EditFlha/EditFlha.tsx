@@ -21,6 +21,7 @@ import {
   FlhaSubmitButton,
 } from "@/components/Flha/FLHA Shared";
 import { invalidateFormDetailsCache } from "@/hooks/useFormDetails";
+import { notifyFlhaReport, openFlhaReportPdf } from "@/utils/flhaReports";
 
 interface EditFlhaProps {
   flhaId: string;
@@ -35,6 +36,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
     "Unknown User";
   const scrollViewRef = useRef<ScrollView>(null);
   const [notesY, setNotesY] = useState(0);
+  const [isOpeningPdf, setIsOpeningPdf] = useState(false);
 
   const { data: existingRecord, isLoading: isLoadingRecord } =
     useFlhaRecord(flhaId);
@@ -55,9 +57,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
   } = useFlhaForm();
 
   useEffect(() => {
-    if (existingRecord) {
-      hydrateFromRecord(existingRecord);
-    }
+    if (existingRecord) hydrateFromRecord(existingRecord);
   }, [existingRecord, hydrateFromRecord]);
 
   const handleNotesFocus = () => {
@@ -67,6 +67,21 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
         animated: true,
       });
     }, 150);
+  };
+
+  const handleViewPdf = async () => {
+    if (!existingRecord?.job_id) return;
+    try {
+      setIsOpeningPdf(true);
+      await openFlhaReportPdf(flhaId, existingRecord.job_id);
+    } catch (error) {
+      Alert.alert(
+        "Unable to open PDF",
+        error instanceof Error ? error.message : "Please try again.",
+      );
+    } finally {
+      setIsOpeningPdf(false);
+    }
   };
 
   const handleUpdate = async () => {
@@ -83,7 +98,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
 
       const payload = {
         hazards: buildHazardsPayload(),
-        acknowledgement: acknowledgement,
+        acknowledgement,
         submitted_by: username,
         updated_at: new Date().toISOString(),
       };
@@ -98,6 +113,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
 
       if (existingRecord?.job_id) {
         invalidateFormDetailsCache(existingRecord.job_id, "flha");
+        void notifyFlhaReport(supabase, flhaId, existingRecord.job_id);
       }
 
       showSuccessAndGoBack(router, `FLHA Assessment #${flhaId} successfully updated.`);
@@ -126,10 +142,11 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
     <View className="flex-1 bg-[#F1F1F7]">
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
-          className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
+          className="px-3 py-2 rounded-xl bg-[#F1EEFF] border border-[#E4DFFF]"
           onPress={() => router.back()}
+          accessibilityRole="button"
         >
-          <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
+          <Text className="text-[#5141A5] font-semibold">← Back</Text>
         </Pressable>
         <Text className="text-lg font-bold text-[#17152D]">
           Edit FLHA #{flhaId}
@@ -138,6 +155,32 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
       </View>
 
       <KeyboardAwareContainer ref={scrollViewRef}>
+        <View className="mb-5 rounded-2xl border border-[#DDD7FF] bg-white p-4">
+          <Text className="text-base font-bold text-[#302D4B]">
+            Assessment report
+          </Text>
+          <Text className="mt-1 text-sm leading-5 text-[#77758D]">
+            Open the web report to view, print or download the official FLHA PDF.
+          </Text>
+          <Pressable
+            onPress={handleViewPdf}
+            disabled={!existingRecord?.job_id || isOpeningPdf}
+            style={{
+              backgroundColor: isOpeningPdf ? "#A9A2D8" : "#5141A5",
+              borderRadius: 12,
+              paddingVertical: 13,
+              paddingHorizontal: 16,
+              marginTop: 14,
+              alignItems: "center",
+              opacity: existingRecord?.job_id ? 1 : 0.55,
+            }}
+          >
+            <Text className="font-bold text-white">
+              {isOpeningPdf ? "Opening report..." : "View / Download PDF"}
+            </Text>
+          </Pressable>
+        </View>
+
         <HazardAssessmentGrid
           hazardRatings={hazardRatings}
           onRatingChange={handleRatingChange}

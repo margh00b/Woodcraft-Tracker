@@ -27,7 +27,6 @@ export default function FormsScreen() {
 
   const permissions = {
     markouts: ["admin", "markouts"],
-    flha: ["admin", "installer"],
     installationReports: ["admin", "installer"],
     inspectionReports: ["admin", "inspection"],
   };
@@ -41,24 +40,18 @@ export default function FormsScreen() {
   const { forms: flhaForms, refetch: refetchFlhaForms } = useFormDetails(
     jobId,
     "flha",
-    {
-      autoFetch: !!jobId,
-    },
+    { autoFetch: !!jobId },
   );
-
   const { forms: installationReports, refetch: refetchInstallationReports } =
-    useFormDetails(jobId, "install_reports", {
-      autoFetch: !!jobId,
-    });
+    useFormDetails(jobId, "install_reports", { autoFetch: !!jobId });
   const { forms: markouts, refetch: refetchMarkouts } = useFormDetails(
     jobId,
     "markouts",
-    {
-      autoFetch: !!jobId,
-    },
+    { autoFetch: !!jobId },
   );
   const { forms: inspectionReports, refetch: refetchInspectionReports } =
     useFormDetails(jobId, "inspection_reports", { autoFetch: !!jobId });
+
   useFocusEffect(
     useCallback(() => {
       if (jobId) {
@@ -67,7 +60,13 @@ export default function FormsScreen() {
         void refetchMarkouts(false);
         void refetchInspectionReports(false);
       }
-    }, [jobId, refetchFlhaForms, refetchInstallationReports, refetchMarkouts, refetchInspectionReports]),
+    }, [
+      jobId,
+      refetchFlhaForms,
+      refetchInstallationReports,
+      refetchMarkouts,
+      refetchInspectionReports,
+    ]),
   );
 
   if (!jobId) {
@@ -81,7 +80,7 @@ export default function FormsScreen() {
         </Text>
         <Pressable
           onPress={() => router.back()}
-          className="mt-4 rounded-lg bg-[#5141A5] px-4 py-3"
+          style={{ backgroundColor: "#5141A5", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, marginTop: 16 }}
         >
           <Text className="font-semibold text-white">Back to Dashboard</Text>
         </Pressable>
@@ -93,9 +92,7 @@ export default function FormsScreen() {
     return (
       <View className="flex-1 items-center justify-center bg-[#F1F1F7]">
         <ActivityIndicator size="large" color="#6654D9" />
-        <Text className="mt-3 text-sm text-[#85849A]">
-          Loading active job...
-        </Text>
+        <Text className="mt-3 text-sm text-[#85849A]">Loading active job...</Text>
       </View>
     );
   }
@@ -112,7 +109,7 @@ export default function FormsScreen() {
         </Text>
         <Pressable
           onPress={() => router.back()}
-          className="mt-4 rounded-lg bg-[#5141A5] px-4 py-3"
+          style={{ backgroundColor: "#5141A5", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, marginTop: 16 }}
         >
           <Text className="font-semibold text-white">Back to Dashboard</Text>
         </Pressable>
@@ -135,14 +132,9 @@ export default function FormsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Go back to dashboard"
           >
-
-            <Text className="mr-2 text-base font-semibold text-[#5141A5]">
-              ←
-            </Text>
-
+            <Text className="mr-2 text-base font-semibold text-[#5141A5]">←</Text>
             <Text className="text-sm font-semibold text-[#5141A5]">Back</Text>
           </Pressable>
-
           <Text className="text-xl font-extrabold text-[#5141A5] text-center">
             Forms & Details
           </Text>
@@ -152,7 +144,6 @@ export default function FormsScreen() {
         <JobFiles selectedJob={selectedJob} category="Procurement" />
 
         <View className="mb-6">
-
           <Text className="mb-3 text-md font-bold uppercase tracking-wider text-[#85849A]">
             Forms
           </Text>
@@ -162,40 +153,25 @@ export default function FormsScreen() {
               badge={markouts.length}
               description={`${markouts.length} report${markouts.length === 1 ? "" : "s"} submitted`}
               icon="✏️"
-              onPress={() =>
-                router.push({
-                  pathname: "/markouts",
-                  params: { jobId: String(jobId) },
-                })
-              }
+              onPress={() => router.push({ pathname: "/markouts", params: { jobId: String(jobId) } })}
             />
           )}
-          {canView("flha") && (
-            <ActionPill
-              title="Field Level Hazard Assessment"
-              badge={flhaForms.length}
-              description={`${flhaForms.length} form${flhaForms.length === 1 ? "" : "s"} submitted`}
-              icon="⚠️"
-              onPress={() =>
-                router.push({
-                  pathname: "/flha",
-                  params: { jobId: String(jobId) },
-                })
-              }
-            />
-          )}
+
+          <ActionPill
+            title="Field Level Hazard Assessment"
+            badge={flhaForms.length}
+            description={`${flhaForms.length} form${flhaForms.length === 1 ? "" : "s"} submitted`}
+            icon="⚠️"
+            onPress={() => router.push({ pathname: "/flha", params: { jobId: String(jobId) } })}
+          />
+
           {canView("installationReports") && (
             <ActionPill
               title="Installation Reports"
               badge={installationReports.length}
               description={`${installationReports.length} report${installationReports.length === 1 ? "" : "s"} submitted`}
               icon="🛠️"
-              onPress={() =>
-                router.push({
-                  pathname: "/install-reports",
-                  params: { jobId: String(jobId) },
-                })
-              }
+              onPress={() => router.push({ pathname: "/install-reports", params: { jobId: String(jobId) } })}
             />
           )}
           {canView("inspectionReports") && (
@@ -204,12 +180,7 @@ export default function FormsScreen() {
               badge={inspectionReports.length}
               description={`${inspectionReports.length} report${inspectionReports.length === 1 ? "" : "s"} submitted`}
               icon="🔎"
-              onPress={() =>
-                router.push({
-                  pathname: "/inspection-reports",
-                  params: { jobId: String(jobId) },
-                })
-              }
+              onPress={() => router.push({ pathname: "/inspection-reports", params: { jobId: String(jobId) } })}
             />
           )}
         </View>

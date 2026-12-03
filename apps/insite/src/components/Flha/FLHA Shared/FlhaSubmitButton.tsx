@@ -18,18 +18,30 @@ export default function FlhaSubmitButton({
 
   return (
     <Pressable
-      className={`p-4 rounded-xl items-center mb-6 ${
-        !isButtonDisabled
-          ? "bg-[#5141A5] active:bg-slate-800"
-          : "bg-slate-300"
-      }`}
+      style={{
+        paddingVertical: 15,
+        paddingHorizontal: 18,
+        borderRadius: 14,
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: 24,
+        backgroundColor: isButtonDisabled ? "#C9C7D6" : "#5141A5",
+        shadowColor: "#5141A5",
+        shadowOpacity: isButtonDisabled ? 0 : 0.18,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 5 },
+        elevation: isButtonDisabled ? 0 : 3,
+      }}
       disabled={isButtonDisabled}
       onPress={onPress}
+      accessibilityRole="button"
     >
       {isSubmitting ? (
-        <ActivityIndicator color="#ffffff" size="small" />
+        <ActivityIndicator color="#FFFFFF" size="small" />
       ) : (
-        <Text className="text-white font-bold text-lg">{label}</Text>
+        <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 16 }}>
+          {label}
+        </Text>
       )}
     </Pressable>
   );
