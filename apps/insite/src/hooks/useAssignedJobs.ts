@@ -1,6 +1,9 @@
 import { useSupabase } from "@/hooks/useSupabase";
 import type { JobOption } from "@/context/JobContext";
-import { JOB_DETAILS_SELECT, INSPECTION_JOB_DETAILS_SELECT } from "@/constants/queries";
+import {
+  JOB_DETAILS_SELECT,
+  INSPECTION_JOB_DETAILS_SELECT,
+} from "@/constants/queries";
 
 type Supabase = ReturnType<typeof useSupabase>["supabase"];
 type AuthUser = NonNullable<ReturnType<typeof useSupabase>["user"]>;
@@ -32,9 +35,12 @@ export async function useAssignedJobs(
 
     if (tab === "Today") {
       const today = dateKey(new Date());
-      query = query.or(`markout_date.eq.${today},second_markout_date.eq.${today}`, {
-        referencedTable: "sales_orders",
-      });
+      query = query.or(
+        `markout_date.eq.${today},second_markout_date.eq.${today}`,
+        {
+          referencedTable: "sales_orders",
+        },
+      );
     } else if (tab === "This Week") {
       const start = new Date();
       start.setHours(0, 0, 0, 0);
@@ -48,9 +54,12 @@ export async function useAssignedJobs(
         { referencedTable: "sales_orders" },
       );
     } else {
-      query = query.or("markout_date.not.is.null,second_markout_date.not.is.null", {
-        referencedTable: "sales_orders",
-      });
+      query = query.or(
+        "markout_date.not.is.null,second_markout_date.not.is.null",
+        {
+          referencedTable: "sales_orders",
+        },
+      );
     }
 
     const { data, error, count } = await query
@@ -113,17 +122,23 @@ export async function useAssignedJobs(
     .maybeSingle();
 
   if (installerError) throw installerError;
-  if (!installer) throw new Error("No installer profile is linked to your account.");
+  if (!installer)
+    throw new Error("No installer profile is linked to your account.");
 
   const { data: assignedJobs, error: assignedError } = await supabase
     .from("jobs")
-    .select("job_base_number, installation!fk_installation_id!inner(installer_id)")
+    .select(
+      "job_base_number, installation!fk_installation_id!inner(installer_id, installation_completed)",
+    )
     .eq("installation.installer_id", installer.installer_id)
+    .not("installation.installation_completed", "is", null)
     .eq("is_active", true);
 
   if (assignedError) throw assignedError;
 
-  const baseNumbers = [...new Set(assignedJobs?.map((job) => job.job_base_number) ?? [])];
+  const baseNumbers = [
+    ...new Set(assignedJobs?.map((job) => job.job_base_number) ?? []),
+  ];
   if (!baseNumbers.length) return { jobs: [], hasMore: false };
 
   const { data: allVariants, error: variantsError } = await supabase
@@ -137,7 +152,9 @@ export async function useAssignedJobs(
 
   const latestDates = new Map<string, number>();
   for (const job of allVariants) {
-    const salesOrder = Array.isArray(job.sales_orders) ? job.sales_orders[0] : job.sales_orders;
+    const salesOrder = Array.isArray(job.sales_orders)
+      ? job.sales_orders[0]
+      : job.sales_orders;
     if (!salesOrder?.created_at) continue;
     const createdAt = new Date(salesOrder.created_at).getTime();
     const currentLatest = latestDates.get(job.job_base_number);
@@ -156,6 +173,8 @@ export async function useAssignedJobs(
 
   const jobs = allVariants
     .filter((job) => qualifyingBaseNumbers.has(job.job_base_number))
-    .sort((a, b) => a.job_number.localeCompare(b.job_number)) as unknown as JobOption[];
+    .sort((a, b) =>
+      a.job_number.localeCompare(b.job_number),
+    ) as unknown as JobOption[];
   return { jobs, hasMore: false };
 }
