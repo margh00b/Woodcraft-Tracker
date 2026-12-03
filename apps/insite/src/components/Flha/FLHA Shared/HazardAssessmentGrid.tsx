@@ -11,12 +11,40 @@ interface HazardAssessmentGridProps {
   onRatingChange: (categoryKey: string, rating: HazardRating) => void;
 }
 
-const ratingPalette: Record<HazardRating, { background: string; border: string; text: string; selected: string }> = {
-  acceptable: { background: "#ECFDF5", border: "#A7F3D0", text: "#047857", selected: "#059669" },
-  low: { background: "#EFF6FF", border: "#BFDBFE", text: "#1D4ED8", selected: "#2563EB" },
-  medium: { background: "#FFFBEB", border: "#FDE68A", text: "#B45309", selected: "#D97706" },
-  high: { background: "#FFF1F2", border: "#FECDD3", text: "#BE123C", selected: "#E11D48" },
-  "n/a": { background: "#F4F4F8", border: "#DDDCE7", text: "#626176", selected: "#626176" },
+const ratingPalette: Record<
+  HazardRating,
+  { background: string; border: string; text: string; selected: string }
+> = {
+  acceptable: {
+    background: "#ECFDF5",
+    border: "#A7F3D0",
+    text: "#047857",
+    selected: "#059669",
+  },
+  low: {
+    background: "#EFF6FF",
+    border: "#BFDBFE",
+    text: "#1D4ED8",
+    selected: "#2563EB",
+  },
+  medium: {
+    background: "#FFFBEB",
+    border: "#FDE68A",
+    text: "#B45309",
+    selected: "#D97706",
+  },
+  high: {
+    background: "#FFF1F2",
+    border: "#FECDD3",
+    text: "#BE123C",
+    selected: "#E11D48",
+  },
+  "n/a": {
+    background: "#F4F4F8",
+    border: "#DDDCE7",
+    text: "#626176",
+    selected: "#626176",
+  },
 };
 
 export default function HazardAssessmentGrid({
@@ -40,7 +68,13 @@ export default function HazardAssessmentGrid({
           <View
             key={category.key}
             className="bg-white p-4 rounded-2xl border border-[#E9E8F1] mb-3"
-            style={{ shadowColor: "#29234D", shadowOpacity: 0.045, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}
+            style={{
+              shadowColor: "#29234D",
+              shadowOpacity: 0.045,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 1,
+            }}
           >
             <Text className="text-sm font-bold text-[#302D4B] mb-3">
               {category.label}
@@ -55,7 +89,7 @@ export default function HazardAssessmentGrid({
                     onPress={() => onRatingChange(category.key, rating.value)}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    accessibilityLabel={\`\${category.label}: \${rating.label}\`}
+                    accessibilityLabel={`${category.label}: ${rating.label}`}
                     style={{
                       flex: 1,
                       minHeight: 38,
@@ -64,7 +98,9 @@ export default function HazardAssessmentGrid({
                       borderRadius: 9,
                       borderWidth: 1,
                       borderColor: selected ? palette.selected : palette.border,
-                      backgroundColor: selected ? palette.selected : palette.background,
+                      backgroundColor: selected
+                        ? palette.selected
+                        : palette.background,
                       alignItems: "center",
                       justifyContent: "center",
                     }}

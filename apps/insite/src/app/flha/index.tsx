@@ -34,15 +34,6 @@ export default function FlhaScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 30 }}
       >
-        <View className="mb-5 rounded-2xl border border-[#DDD7FF] bg-white p-4">
-          <Text className="text-lg font-bold text-[#302D4B]">
-            Field Level Hazard Assessments
-          </Text>
-          <Text className="mt-1 text-sm leading-5 text-[#77758D]">
-            Review previous submissions or create a new site safety assessment.
-          </Text>
-        </View>
-
         {!selectedJob && (
           <View className="bg-amber-50 border border-amber-200 p-4 rounded-2xl mb-5">
             <Text className="text-sm font-bold text-amber-800 mb-1">
@@ -53,7 +44,12 @@ export default function FlhaScreen() {
               assessments.
             </Text>
             <Pressable
-              style={{ backgroundColor: "#B45309", padding: 10, borderRadius: 10, alignSelf: "flex-start" }}
+              style={{
+                backgroundColor: "#B45309",
+                padding: 10,
+                borderRadius: 10,
+                alignSelf: "flex-start",
+              }}
               onPress={() => router.replace("/")}
             >
               <Text className="text-xs font-semibold text-white">

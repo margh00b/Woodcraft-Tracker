@@ -63,7 +63,11 @@ export async function POST(request: Request) {
     const corsHeaders = getCorsHeaders(request);
 
     if (!corsHeaders.has("Access-Control-Allow-Origin")) {
-      return jsonResponse(request, { success: false, error: "Origin not allowed" }, 403);
+      return jsonResponse(
+        request,
+        { success: false, error: "Origin not allowed" },
+        403,
+      );
     }
 
     const authHeader = request.headers.get("Authorization");
@@ -71,7 +75,10 @@ export async function POST(request: Request) {
     if (!authHeader?.startsWith("Bearer ")) {
       return jsonResponse(
         request,
-        { success: false, error: "Unauthorized: Missing or invalid authorization header" },
+        {
+          success: false,
+          error: "Unauthorized: Missing or invalid authorization header",
+        },
         401,
       );
     }
@@ -79,7 +86,11 @@ export async function POST(request: Request) {
     const token = authHeader.substring(7).trim();
 
     if (!token) {
-      return jsonResponse(request, { success: false, error: "Unauthorized: Missing token" }, 401);
+      return jsonResponse(
+        request,
+        { success: false, error: "Unauthorized: Missing token" },
+        401,
+      );
     }
 
     const supabase = createAdminClient();
@@ -113,20 +124,29 @@ export async function POST(request: Request) {
       );
     }
 
-    const [{ data: report, error: reportError }, { data: job, error: jobError }] =
-      await Promise.all([
-        supabase
-          .schema("insite")
-          .from("flha")
-          .select("id, job_id, submitted_by")
-          .eq("id", reportId)
-          .eq("job_id", jobId)
-          .maybeSingle(),
-        supabase.from("jobs").select("id, job_number").eq("id", jobId).maybeSingle(),
-      ]);
+    const [
+      { data: report, error: reportError },
+      { data: job, error: jobError },
+    ] = await Promise.all([
+      supabase
+        .schema("insite")
+        .from("flha")
+        .select("id, job_id, submitted_by")
+        .eq("id", reportId)
+        .eq("job_id", jobId)
+        .maybeSingle(),
+      supabase
+        .from("jobs")
+        .select("id, job_number")
+        .eq("id", jobId)
+        .maybeSingle(),
+    ]);
 
     if (reportError || jobError) {
-      console.error("[FLHA EMAIL] Report lookup failed:", reportError || jobError);
+      console.error(
+        "[FLHA EMAIL] Report lookup failed:",
+        reportError || jobError,
+      );
       return jsonResponse(
         request,
         { success: false, error: "Unable to verify the FLHA report." },
@@ -137,7 +157,10 @@ export async function POST(request: Request) {
     if (!report || !job) {
       return jsonResponse(
         request,
-        { success: false, error: "The FLHA report could not be found for this job." },
+        {
+          success: false,
+          error: "The FLHA report could not be found for this job.",
+        },
         404,
       );
     }
@@ -164,7 +187,7 @@ export async function POST(request: Request) {
 
     const { data, error } = await resend.emails.send({
       from: "Woodcraft KC <notifications@woodcraftkc.com>",
-      to: ["safety@woodcraftkc.com"],
+      to: ["marghoob@woodcraftkc.com"],
       subject: `Job #${jobNumber} - New FLHA Report`,
       html: `
 <!DOCTYPE html>
@@ -230,7 +253,10 @@ export async function POST(request: Request) {
     console.error("[FLHA EMAIL] Unexpected error:", error);
     return jsonResponse(
       request,
-      { success: false, error: "An unexpected error occurred while sending the FLHA email." },
+      {
+        success: false,
+        error: "An unexpected error occurred while sending the FLHA email.",
+      },
       500,
     );
   }
