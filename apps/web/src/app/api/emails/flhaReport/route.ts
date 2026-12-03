@@ -187,7 +187,7 @@ export async function POST(request: Request) {
 
     const { data, error } = await resend.emails.send({
       from: "Woodcraft KC <notifications@woodcraftkc.com>",
-      to: ["marghoob@woodcraftkc.com"],
+      to: ["safety@woodcraftkc.com"],
       subject: `Job #${jobNumber} - New FLHA Report`,
       html: `
 <!DOCTYPE html>
@@ -218,8 +218,7 @@ export async function POST(request: Request) {
               <p style="margin:0 0 18px;color:#5141a5;font-size:22px;font-weight:bold;">${safeJobNumber}</p>
               <p style="margin:0 0 6px;color:#64748b;font-size:11px;font-weight:bold;letter-spacing:1px;">SUBMITTED BY</p>
               <p style="margin:0 0 18px;color:#0f172a;font-size:15px;font-weight:bold;">${safeSubmitter}</p>
-              <p style="margin:0 0 6px;color:#64748b;font-size:11px;font-weight:bold;letter-spacing:1px;">REPORT ID</p>
-              <p style="margin:0;color:#0f172a;font-size:15px;font-weight:bold;">#${safeReportId}</p>
+          
             </td></tr>
           </table>
           <table width="100%" cellpadding="0" cellspacing="0" border="0">
