@@ -37,7 +37,7 @@ const PDFViewer = dynamic(
         <Loader color="violet" />
       </Center>
     ),
-  }
+  },
 );
 
 export default function ProductionScheduleReport() {
@@ -45,9 +45,9 @@ export default function ProductionScheduleReport() {
   const [showPrior, setShowPrior] = useState(false);
   const [debouncedShowPrior] = useDebouncedValue(showPrior, 600);
 
-  const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([
-    dayjs().subtract(1, "day").toDate(),
-    dayjs().add(7, "day").toDate(),
+  const [dateRange, setDateRange] = useState<[string | null, string | null]>([
+    dayjs().subtract(1, "day").toISOString(),
+    dayjs().add(7, "day").toISOString(),
   ]);
   const [debouncedDateRange] = useDebouncedValue(dateRange, 600);
 
@@ -109,7 +109,7 @@ export default function ProductionScheduleReport() {
         />
       </PDFViewer>
     ),
-    [formattedData, debouncedDateRange, debouncedShowPrior]
+    [formattedData, debouncedDateRange, debouncedShowPrior],
   );
 
   const isDebouncing =
@@ -153,9 +153,7 @@ export default function ProductionScheduleReport() {
                 label="Report Date Range"
                 placeholder="Select dates"
                 value={dateRange}
-                onChange={(val) =>
-                  setDateRange(val as unknown as [Date | null, Date | null])
-                }
+                onChange={setDateRange}
                 style={{ width: 300 }}
                 clearable={false}
               />
