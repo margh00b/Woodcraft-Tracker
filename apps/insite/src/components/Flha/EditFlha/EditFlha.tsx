@@ -37,7 +37,6 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
   const scrollViewRef = useRef<ScrollView>(null);
   const [notesY, setNotesY] = useState(0);
   const [isOpeningPdf, setIsOpeningPdf] = useState(false);
-
   const { data: existingRecord, isLoading: isLoadingRecord } =
     useFlhaRecord(flhaId);
 
@@ -69,16 +68,14 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
     }, 150);
   };
 
-  const handleViewPdf = async () => {
-    if (!existingRecord?.job_id) return;
+  const handleGeneratePdf = async () => {
     try {
       setIsOpeningPdf(true);
+
       await openFlhaReportPdf(supabase, flhaId, existingRecord.job_id);
     } catch (error) {
-      Alert.alert(
-        "Unable to open PDF",
-        error instanceof Error ? error.message : "Please try again.",
-      );
+      console.error("Error generating FLHA PDF:", error);
+      Alert.alert("Error", "Unable to generate or open the PDF.");
     } finally {
       setIsOpeningPdf(false);
     }
@@ -116,7 +113,10 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
         void notifyFlhaReport(supabase, flhaId, existingRecord.job_id);
       }
 
-      showSuccessAndGoBack(router, `FLHA Assessment #${flhaId} successfully updated.`);
+      showSuccessAndGoBack(
+        router,
+        `FLHA Assessment #${flhaId} successfully updated.`,
+      );
     } catch (err: any) {
       Alert.alert(
         "Update Failed",
@@ -156,15 +156,11 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
 
       <KeyboardAwareContainer ref={scrollViewRef}>
         <View className="mb-5 rounded-2xl border border-[#DDD7FF] bg-white p-4">
-          <Text className="text-base font-bold text-[#302D4B]">
-            Assessment report
-          </Text>
-          <Text className="mt-1 text-sm leading-5 text-[#77758D]">
-            Generate and open a standalone PDF copy of this assessment.
-          </Text>
           <Pressable
-            onPress={handleViewPdf}
-            disabled={!existingRecord?.job_id || isOpeningPdf}
+            onPress={handleGeneratePdf}
+            disabled={
+              !existingRecord?.job_id || isOpeningPdf || isLoadingRecord
+            }
             style={{
               backgroundColor: isOpeningPdf ? "#A9A2D8" : "#5141A5",
               borderRadius: 12,
@@ -175,9 +171,14 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
               opacity: existingRecord?.job_id ? 1 : 0.55,
             }}
           >
-            <Text className="font-bold text-white">
-              {isOpeningPdf ? "Generating PDF..." : "Generate / Open PDF"}
-            </Text>
+            {isOpeningPdf ? (
+              <View className="flex-row items-center gap-2">
+                <ActivityIndicator size="small" color="#FFFFFF" />
+                <Text className="font-bold text-white">Generating PDF...</Text>
+              </View>
+            ) : (
+              <Text className="font-bold text-white">Generate PDF</Text>
+            )}
           </Pressable>
         </View>
 

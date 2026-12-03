@@ -2,6 +2,13 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
+  const isFlhaPdfRoute = /^\/api\/reports\/flha\/[^/]+\/pdf$/.test(
+    request.nextUrl.pathname,
+  );
+
+  if (isFlhaPdfRoute && request.method === "OPTIONS") {
+    return NextResponse.next();
+  }
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -39,7 +46,8 @@ export async function proxy(request: NextRequest) {
   const isLoginPage = request.nextUrl.pathname === "/login";
 
   if (
-    (isProtectedPage || (isApiRoute && !isInternalApiRoute)) &&
+    (isProtectedPage ||
+      (isApiRoute && !isInternalApiRoute && !isFlhaPdfRoute)) &&
     (!user || error)
   ) {
     if (isApiRoute) {

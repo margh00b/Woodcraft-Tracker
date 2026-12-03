@@ -1,16 +1,13 @@
 import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 import { encode } from "base64-arraybuffer";
-import { Platform } from "react-native";
+import { Platform, Linking } from "react-native";
 import { getWebAPIUrl } from "@/utils/api";
-
+import * as IntentLauncher from "expo-intent-launcher";
 export async function openFlhaReportPdf(
   supabase: any,
   reportId: string | number,
   jobId: string | number,
 ) {
-  // Open a browser tab immediately so mobile browsers do not block the
-  // PDF tab after the authenticated request finishes.
   const pdfWindow =
     Platform.OS === "web" && typeof window !== "undefined"
       ? window.open("", "_blank")
@@ -41,9 +38,8 @@ export async function openFlhaReportPdf(
       throw new Error(result?.error || "Unable to generate the FLHA PDF.");
     }
 
-    const pdfBlob = await response.blob();
-
     if (Platform.OS === "web") {
+      const pdfBlob = await response.blob();
       const objectUrl = URL.createObjectURL(pdfBlob);
 
       if (pdfWindow) {
@@ -57,7 +53,6 @@ export async function openFlhaReportPdf(
         link.remove();
       }
 
-      // Keep the URL alive long enough for the browser's PDF viewer to load it.
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
       return;
     }
@@ -65,25 +60,24 @@ export async function openFlhaReportPdf(
     if (!FileSystem.cacheDirectory) {
       throw new Error("The device does not have a writable cache directory.");
     }
-
     const fileUri = `${FileSystem.cacheDirectory}FLHA-Report-${reportId}.pdf`;
-    const pdfBase64 = encode(await pdfBlob.arrayBuffer());
+    const pdfArrayBuffer = await response.arrayBuffer();
+    const pdfBase64 = encode(pdfArrayBuffer);
 
     await FileSystem.writeAsStringAsync(fileUri, pdfBase64, {
       encoding: FileSystem.EncodingType.Base64,
     });
+    if (Platform.OS === "android") {
+      const contentUri = await FileSystem.getContentUriAsync(fileUri);
 
-    const canShare = await Sharing.isAvailableAsync();
-
-    if (!canShare) {
-      throw new Error("No PDF sharing or viewing app is available on this device.");
+      await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
+        data: contentUri,
+        type: "application/pdf",
+        flags: 1,
+      });
+    } else {
+      await Linking.openURL(fileUri);
     }
-
-    await Sharing.shareAsync(fileUri, {
-      mimeType: "application/pdf",
-      dialogTitle: "Open FLHA Assessment PDF",
-      UTI: "com.adobe.pdf",
-    });
   } catch (error) {
     pdfWindow?.close();
     throw error;

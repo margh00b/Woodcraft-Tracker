@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import React from "react";
 import { NextResponse } from "next/server";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { FlhaReportPdf } from "@/documents/FlhaReportPdf";
@@ -35,13 +35,22 @@ function jsonError(request: Request, error: string, status: number) {
 }
 
 export async function OPTIONS(request: Request) {
-  const headers = getCorsHeaders(request);
+  const origin = request.headers.get("origin");
 
-  if (!headers.has("Access-Control-Allow-Origin")) {
+  if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
     return new NextResponse(null, { status: 403 });
   }
 
-  return new NextResponse(null, { status: 204, headers });
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Access-Control-Max-Age": "86400",
+      Vary: "Origin",
+    },
+  });
 }
 
 export async function GET(
@@ -87,13 +96,19 @@ export async function GET(
     } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
-      return jsonError(request, "Unauthorized: Invalid or expired access token.", 401);
+      return jsonError(
+        request,
+        "Unauthorized: Invalid or expired access token.",
+        401,
+      );
     }
 
     const { data: report, error: reportError } = await supabase
       .schema("insite")
       .from("flha")
-      .select("id, job_id, hazards, acknowledgement, submitted_by, created_at, updated_at")
+      .select(
+        "id, job_id, hazards, acknowledgement, submitted_by, created_at, updated_at",
+      )
       .eq("id", reportId)
       .maybeSingle();
 
@@ -103,7 +118,11 @@ export async function GET(
     }
 
     if (!report || (jobId !== null && report.job_id !== jobId)) {
-      return jsonError(request, "The requested FLHA report was not found.", 404);
+      return jsonError(
+        request,
+        "The requested FLHA report was not found.",
+        404,
+      );
     }
 
     const { data: job, error: jobError } = await supabase
@@ -118,7 +137,11 @@ export async function GET(
     }
 
     if (!job) {
-      return jsonError(request, "The job for this FLHA report was not found.", 404);
+      return jsonError(
+        request,
+        "The job for this FLHA report was not found.",
+        404,
+      );
     }
 
     const { data: addressRow, error: addressError } = await supabase
@@ -152,12 +175,16 @@ export async function GET(
       address: addressRow?.site_address ?? null,
       attachment_count: 0,
     };
+    const pdfElement = React.createElement(FlhaReportPdf, {
+      report: pdfReport,
+    });
 
-    const pdf = await renderToBuffer(
-      createElement(FlhaReportPdf, { report: pdfReport }),
+    const pdf = await renderToBuffer(pdfElement);
+
+    const jobNumber = String(job.job_number ?? report.job_id).replace(
+      /[^a-zA-Z0-9-]/g,
+      "",
     );
-
-    const jobNumber = String(job.job_number ?? report.job_id).replace(/[^a-zA-Z0-9-]/g, "");
     const filename = `FLHA-Job-${jobNumber}-Report-${report.id}.pdf`;
     const headers = getCorsHeaders(request);
 
@@ -165,10 +192,16 @@ export async function GET(
     headers.set("Content-Disposition", `inline; filename="${filename}"`);
     headers.set("Cache-Control", "private, no-store");
     headers.set("Content-Length", String(pdf.length));
-
-    return new Response(pdf, { status: 200, headers });
+    return new Response(new Uint8Array(pdf), {
+      status: 200,
+      headers,
+    });
   } catch (error) {
     console.error("[FLHA PDF] Unexpected error:", error);
-    return jsonError(request, "An unexpected error occurred while generating the PDF.", 500);
+    return jsonError(
+      request,
+      "An unexpected error occurred while generating the PDF.",
+      500,
+    );
   }
 }

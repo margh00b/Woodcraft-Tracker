@@ -1,5 +1,5 @@
-import React from "react";
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import type { DocumentProps } from "@react-pdf/renderer";
 import dayjs from "dayjs";
 import type { InsiteReport } from "@/hooks/useInsiteReports";
 import {
@@ -110,8 +110,9 @@ const styles = StyleSheet.create({
     color: "#64748b",
   },
 });
-
-type Props = { report: InsiteReport };
+type Props = DocumentProps & {
+  report: InsiteReport;
+};
 
 export function FlhaReportPdf({ report }: Props) {
   const details = report.details ?? {};
