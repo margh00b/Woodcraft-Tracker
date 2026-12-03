@@ -13,6 +13,7 @@ import {
   FlhaSubmitButton,
 } from "@/components/Flha/FLHA Shared";
 import { invalidateFormDetailsCache } from "@/hooks/useFormDetails";
+import { notifyFlhaReport } from "@/utils/flhaReports";
 
 export default function NewFlha() {
   const router = useRouter();
@@ -71,20 +72,26 @@ export default function NewFlha() {
       const payload = {
         job_id: selectedJob.id,
         hazards: buildHazardsPayload(),
-        acknowledgement: acknowledgement,
+        acknowledgement,
         submitted_by: username,
       };
 
-      const { error } = await supabase
+      const { data: insertedRecord, error } = await supabase
         .schema("insite")
         .from("flha")
-        .insert([payload]);
+        .insert([payload])
+        .select("id")
+        .single();
 
       if (error) throw error;
 
       invalidateFormDetailsCache(selectedJob.id, "flha");
+      void notifyFlhaReport(supabase, insertedRecord.id, selectedJob.id);
 
-      showSuccessAndGoBack(router, `FLHA Assessment successfully logged for Job #${selectedJob.job_number}`);
+      showSuccessAndGoBack(
+        router,
+        `FLHA Assessment #${insertedRecord.id} successfully logged for Job #${selectedJob.job_number}`,
+      );
     } catch (err: any) {
       Alert.alert(
         "Submission Failed",
@@ -99,10 +106,10 @@ export default function NewFlha() {
     <View className="flex-1 bg-[#F1F1F7]">
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
-          className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
+          className="px-3 py-2 rounded-xl bg-[#F1EEFF] border border-[#E4DFFF]"
           onPress={() => router.back()}
         >
-          <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
+          <Text className="text-[#5141A5] font-semibold">← Back</Text>
         </Pressable>
         <Text className="text-lg font-bold text-[#17152D]">New FLHA Form</Text>
         <View className="w-12" />
@@ -110,7 +117,7 @@ export default function NewFlha() {
 
       <KeyboardAwareContainer ref={scrollViewRef}>
         {!selectedJob && (
-          <View className="bg-amber-50 border border-amber-200 p-4 rounded-xl mb-5 shadow-sm">
+          <View className="bg-amber-50 border border-amber-200 p-4 rounded-2xl mb-5">
             <Text className="text-sm font-bold text-amber-800 mb-1">
               No Job Selected
             </Text>
@@ -119,7 +126,7 @@ export default function NewFlha() {
               submitting this assessment.
             </Text>
             <Pressable
-              className="bg-amber-600 py-2 px-3 rounded-lg self-start"
+              style={{ backgroundColor: "#B45309", padding: 10, borderRadius: 10, alignSelf: "flex-start" }}
               onPress={() => router.back()}
             >
               <Text className="text-xs font-semibold text-white">
