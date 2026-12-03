@@ -80,7 +80,13 @@ export default function FormsScreen() {
         </Text>
         <Pressable
           onPress={() => router.back()}
-          style={{ backgroundColor: "#5141A5", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, marginTop: 16 }}
+          style={{
+            backgroundColor: "#5141A5",
+            paddingHorizontal: 18,
+            paddingVertical: 12,
+            borderRadius: 12,
+            marginTop: 16,
+          }}
         >
           <Text className="font-semibold text-white">Back to Dashboard</Text>
         </Pressable>
@@ -92,7 +98,9 @@ export default function FormsScreen() {
     return (
       <View className="flex-1 items-center justify-center bg-[#F1F1F7]">
         <ActivityIndicator size="large" color="#6654D9" />
-        <Text className="mt-3 text-sm text-[#85849A]">Loading active job...</Text>
+        <Text className="mt-3 text-sm text-[#85849A]">
+          Loading active job...
+        </Text>
       </View>
     );
   }
@@ -109,7 +117,13 @@ export default function FormsScreen() {
         </Text>
         <Pressable
           onPress={() => router.back()}
-          style={{ backgroundColor: "#5141A5", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, marginTop: 16 }}
+          style={{
+            backgroundColor: "#5141A5",
+            paddingHorizontal: 18,
+            paddingVertical: 12,
+            borderRadius: 12,
+            marginTop: 16,
+          }}
         >
           <Text className="font-semibold text-white">Back to Dashboard</Text>
         </Pressable>
@@ -119,7 +133,6 @@ export default function FormsScreen() {
 
   return (
     <View className="flex-1 bg-[#F1F1F7]">
-      <View pointerEvents="none" className="absolute -top-24 -right-20 h-72 w-72 rounded-full bg-violet-300/20" />
       <ScrollView
         className="flex-1 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
@@ -132,10 +145,12 @@ export default function FormsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Go back to dashboard"
           >
-            <Text className="mr-2 text-base font-semibold text-[#5141A5]">←</Text>
+            <Text className="mr-2 text-base font-semibold text-[#5141A5]">
+              ←
+            </Text>
             <Text className="text-sm font-semibold text-[#5141A5]">Back</Text>
           </Pressable>
-          <Text className="text-xl font-extrabold text-[#5141A5] text-center">
+          <Text className="text-xl font-bold text-[#5141A5] text-center">
             Forms & Details
           </Text>
           <View className="w-12" />
@@ -153,7 +168,12 @@ export default function FormsScreen() {
               badge={markouts.length}
               description={`${markouts.length} report${markouts.length === 1 ? "" : "s"} submitted`}
               icon="✏️"
-              onPress={() => router.push({ pathname: "/markouts", params: { jobId: String(jobId) } })}
+              onPress={() =>
+                router.push({
+                  pathname: "/markouts",
+                  params: { jobId: String(jobId) },
+                })
+              }
             />
           )}
 
@@ -162,7 +182,12 @@ export default function FormsScreen() {
             badge={flhaForms.length}
             description={`${flhaForms.length} form${flhaForms.length === 1 ? "" : "s"} submitted`}
             icon="⚠️"
-            onPress={() => router.push({ pathname: "/flha", params: { jobId: String(jobId) } })}
+            onPress={() =>
+              router.push({
+                pathname: "/flha",
+                params: { jobId: String(jobId) },
+              })
+            }
           />
 
           {canView("installationReports") && (
@@ -171,7 +196,12 @@ export default function FormsScreen() {
               badge={installationReports.length}
               description={`${installationReports.length} report${installationReports.length === 1 ? "" : "s"} submitted`}
               icon="🛠️"
-              onPress={() => router.push({ pathname: "/install-reports", params: { jobId: String(jobId) } })}
+              onPress={() =>
+                router.push({
+                  pathname: "/install-reports",
+                  params: { jobId: String(jobId) },
+                })
+              }
             />
           )}
           {canView("inspectionReports") && (
@@ -180,7 +210,12 @@ export default function FormsScreen() {
               badge={inspectionReports.length}
               description={`${inspectionReports.length} report${inspectionReports.length === 1 ? "" : "s"} submitted`}
               icon="🔎"
-              onPress={() => router.push({ pathname: "/inspection-reports", params: { jobId: String(jobId) } })}
+              onPress={() =>
+                router.push({
+                  pathname: "/inspection-reports",
+                  params: { jobId: String(jobId) },
+                })
+              }
             />
           )}
         </View>

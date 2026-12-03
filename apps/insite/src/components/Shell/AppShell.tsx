@@ -1,25 +1,45 @@
 import { useEffect } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Slot, Stack, useRouter, useSegments } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
 
 import { useSupabase } from "@/hooks/useSupabase";
 import { useJob } from "@/context/JobContext";
 import TopBar from "@/components/TopBar/TopBar";
 import toCapitalize from "@/utils/capitalize";
-
+import {
+  useFonts,
+  Figtree_400Regular,
+  Figtree_500Medium,
+  Figtree_600SemiBold,
+  Figtree_700Bold,
+} from "@expo-google-fonts/figtree";
 export default function AppShell() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const segments = useSegments();
-
+  const [fontsLoaded] = useFonts({
+    Figtree_400Regular,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
+  });
   const { supabase, session, user, isAuthenticated, isLoading } = useSupabase();
 
   const { refreshAssignedJobs, isRestoringSelectedJob } = useJob();
 
   useEffect(() => {
-    if (Platform.OS !== "web" || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
-    void navigator.serviceWorker.register("/sw.js").catch((error) => console.warn("Insite PWA service worker registration failed:", error));
+    if (
+      Platform.OS !== "web" ||
+      typeof navigator === "undefined" ||
+      !("serviceWorker" in navigator)
+    )
+      return;
+    void navigator.serviceWorker
+      .register("/sw.js")
+      .catch((error) =>
+        console.warn("Insite PWA service worker registration failed:", error),
+      );
   }, []);
 
   useEffect(() => {
@@ -50,7 +70,7 @@ export default function AppShell() {
     }
   };
 
-  if (isLoading || isRestoringSelectedJob) {
+  if (isLoading || isRestoringSelectedJob || !fontsLoaded) {
     return (
       <View
         className="flex-1 justify-center items-center bg-[#F1F1F7]"
