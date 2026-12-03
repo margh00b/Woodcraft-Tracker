@@ -73,7 +73,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
     if (!existingRecord?.job_id) return;
     try {
       setIsOpeningPdf(true);
-      await openFlhaReportPdf(flhaId, existingRecord.job_id);
+      await openFlhaReportPdf(supabase, flhaId, existingRecord.job_id);
     } catch (error) {
       Alert.alert(
         "Unable to open PDF",
@@ -160,7 +160,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
             Assessment report
           </Text>
           <Text className="mt-1 text-sm leading-5 text-[#77758D]">
-            Open the web report to view, print or download the official FLHA PDF.
+            Generate and open a standalone PDF copy of this assessment.
           </Text>
           <Pressable
             onPress={handleViewPdf}
@@ -176,7 +176,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
             }}
           >
             <Text className="font-bold text-white">
-              {isOpeningPdf ? "Opening report..." : "View / Download PDF"}
+              {isOpeningPdf ? "Generating PDF..." : "Generate / Open PDF"}
             </Text>
           </Pressable>
         </View>
