@@ -320,25 +320,25 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
 
   if (isLoadingReport) {
     return (
-      <View className="flex-1 bg-[#F1F1F7] items-center justify-center">
-        <ActivityIndicator size="large" color="#6654D9" />
+      <View className="flex-1 bg-[#F8F7FC] items-center justify-center">
+        <ActivityIndicator size="large" color="#5141A5" />
         <Text className="mt-3 text-sm text-[#85849A]">Loading markout...</Text>
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-[#F1F1F7]">
-      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
+    <View className="flex-1 bg-[#F8F7FC]">
+      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E6F3]">
         <Pressable
-          className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
+          className="px-3 py-1.5 rounded-lg bg-[#F5F2FF] border border-[#E9E6F3]"
           onPress={() => router.back()}
           disabled={isBusy}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
         </Pressable>
 
-        <Text className="text-lg font-bold text-[#17152D]">
+        <Text className="text-lg font-bold text-[#211A48]">
           Edit Markout #{reportId}
         </Text>
 
@@ -347,7 +347,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
 
       <KeyboardAwareContainer ref={scrollViewRef}>
         <View>
-          <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
+          <View className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-5 shadow-sm">
             <View className="flex-row justify-between items-center mb-1">
               <Text className="text-md font-semibold text-[#85849A] uppercase">
                 Markout Photos
@@ -372,7 +372,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
 
           <MarkoutNotes value={notes} onChange={setNotes} disabled={isBusy} />
 
-          <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
+          <View className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-5 shadow-sm">
             <Text className="text-md font-semibold text-[#85849A] uppercase mb-2">
               Site Supervisor Email
             </Text>
@@ -382,9 +382,9 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
             </Text>
 
             <TextInput
-              className="bg-[#F1F1F7] border border-[#E9E8F1] rounded-lg p-3 text-[#17152D] text-sm"
+              className="bg-[#F8F7FC] border border-[#E9E6F3] rounded-lg p-3 text-[#211A48] text-sm"
               placeholder="Site supervisor email..."
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor="#A6A3BB"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -395,21 +395,21 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
             />
 
             <Pressable
-              className={`w-full py-3.5 rounded-xl items-center justify-center border border-blue-200 mt-1 mb-3 ${
-                isBusy ? "bg-[#F1EEFF]" : "bg-blue-50 active:bg-blue-100"
+              className={`w-full py-3.5 rounded-xl items-center justify-center border border-[#D5C9FF] mt-1 mb-3 ${
+                isBusy ? "bg-[#F5F2FF]" : "bg-[#F5F2FF] active:bg-[#E2DBFF]"
               }`}
               onPress={handleResendEmail}
               disabled={isBusy}
             >
               {isSendingEmail ? (
                 <View className="flex-row items-center">
-                  <ActivityIndicator color="#2563eb" size="small" />
-                  <Text className="text-blue-700 font-semibold text-base ml-2">
+                  <ActivityIndicator color="#5141A5" size="small" />
+                  <Text className="text-[#5141A5] font-semibold text-base ml-2">
                     Sending Email...
                   </Text>
                 </View>
               ) : (
-                <Text className="text-blue-700 font-semibold text-base">
+                <Text className="text-[#5141A5] font-semibold text-base">
                   ↻ Resend Email
                 </Text>
               )}
@@ -418,7 +418,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
 
           <Pressable
             className={`w-full py-4 rounded-xl items-center justify-center shadow-sm mt-2 ${
-              isBusy ? "bg-slate-400" : "bg-[#5141A5] active:bg-slate-800"
+              isBusy ? "bg-[#A6A0D4]" : "bg-[#5141A5] active:bg-[#403285]"
             }`}
             onPress={handleUpdate}
             disabled={isBusy}

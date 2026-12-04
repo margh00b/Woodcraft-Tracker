@@ -11,11 +11,14 @@ import {
   uploadTasksConcurrently,
 } from "@/utils/submissionRecovery";
 import type { PhotoInfo, AttachmentPayload } from "@/types/markout";
+import { saveOfflinePhoto, readOfflinePhoto, removeOfflinePhoto } from "@/offline/photos";
 import { Platform } from "react-native";
 
 export type UploadablePhoto = PhotoInfo & {
   tag?: string;
 };
+
+export type SavedOfflinePhoto = UploadablePhoto & { offlineId: string };
 
 export interface PhotoUploadOptions {
   category?: string;
@@ -26,7 +29,7 @@ export interface PhotoUploadOptions {
 }
 
 export function usePhotoUploadPipeline() {
-  const { supabase } = useSupabase();
+  const { supabase, user } = useSupabase();
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState({
     current: 0,
@@ -57,6 +60,7 @@ export function usePhotoUploadPipeline() {
         return {
           uri: photo.uri,
           mimeType: photo.mimeType,
+          offlineId: photo.offlineId,
           tag,
           index,
           fileName,
@@ -77,35 +81,48 @@ export function usePhotoUploadPipeline() {
           tasks,
           concurrency,
           async (task) => {
-            const context = ImageManipulator.manipulate(task.uri);
-            context.resize({ width: 1280 });
-            const image = await context.renderAsync();
-            const manipResult = await image.saveAsync({
-              compress: 0.7,
-              format: SaveFormat.JPEG,
-            });
-
             let fileSize: number;
             let bytes: Uint8Array;
 
-            if (Platform.OS === "web") {
-              const response = await fetch(manipResult.uri);
-
-              if (!response.ok) {
+            if (Platform.OS === "web" && task.offlineId) {
+              const storedPhoto = await readOfflinePhoto(task.offlineId);
+              if (
+                !storedPhoto ||
+                storedPhoto.userId !== user?.id ||
+                storedPhoto.jobId !== jobId
+              ) {
                 throw new Error(
-                  `Photo #${task.index + 1} could not be processed.`,
+                  `Photo #${task.index + 1} is no longer available on this device.`,
                 );
               }
-
-              const blob = await response.blob();
-
-              fileSize = blob.size;
-              bytes = new Uint8Array(await blob.arrayBuffer());
+              fileSize = storedPhoto.blob.size;
+              bytes = new Uint8Array(await storedPhoto.blob.arrayBuffer());
             } else {
-              const localFile = new File(manipResult.uri);
+              const context = ImageManipulator.manipulate(task.uri);
+              context.resize({ width: 1280 });
+              const image = await context.renderAsync();
+              const manipResult = await image.saveAsync({
+                compress: 0.7,
+                format: SaveFormat.JPEG,
+              });
 
-              fileSize = localFile.size;
-              bytes = await localFile.bytes();
+              if (Platform.OS === "web") {
+                const response = await fetch(manipResult.uri);
+
+                if (!response.ok) {
+                  throw new Error(
+                    `Photo #${task.index + 1} could not be processed.`,
+                  );
+                }
+
+                const blob = await response.blob();
+                fileSize = blob.size;
+                bytes = new Uint8Array(await blob.arrayBuffer());
+              } else {
+                const localFile = new File(manipResult.uri);
+                fileSize = localFile.size;
+                bytes = await localFile.bytes();
+              }
             }
 
             if (!Number.isFinite(fileSize) || fileSize <= 0) {
@@ -160,11 +177,143 @@ export function usePhotoUploadPipeline() {
         setIsUploading(false);
       }
     },
-    [supabase],
+    [supabase, user?.id],
   );
 
+
+  const savePhotosOffline = useCallback(
+    async (
+      jobId: number,
+      photos: UploadablePhoto[],
+      options: PhotoUploadOptions = {},
+    ): Promise<{ submissionId: string; photos: SavedOfflinePhoto[] }> => {
+      if (Platform.OS !== "web") {
+        throw new Error("Offline photo storage is currently available in the Insite PWA.");
+      }
+      if (!user?.id) {
+        throw new Error("Sign in before saving photos for offline use.");
+      }
+
+      const submissionId = options.submissionId ?? Crypto.randomUUID();
+      const category = options.category ?? "Report";
+      const defaultTag = options.defaultTag ?? category;
+      const filePrefix = options.filePrefix ?? category.toLowerCase();
+      const savedPhotos: SavedOfflinePhoto[] = [];
+
+      setIsUploading(true);
+      setUploadProgress({ current: 0, total: photos.length });
+
+      try {
+        for (let index = 0; index < photos.length; index += 1) {
+          const photo = photos[index];
+          const tag = photo.tag || defaultTag;
+          const cleanTag =
+            tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
+          const fileName = `${filePrefix}_${cleanTag}_${submissionId}_${index}.jpg`;
+
+          const context = ImageManipulator.manipulate(photo.uri);
+          context.resize({ width: 1280 });
+          const image = await context.renderAsync();
+          const result = await image.saveAsync({
+            compress: 0.7,
+            format: SaveFormat.JPEG,
+          });
+          const response = await fetch(result.uri);
+
+          if (!response.ok) {
+            throw new Error(`Photo #${index + 1} could not be processed.`);
+          }
+
+          const blob = await response.blob();
+          if (!Number.isFinite(blob.size) || blob.size <= 0) {
+            throw new Error(`Photo #${index + 1} is empty or unreadable.`);
+          }
+          if (blob.size > 5 * 1024 * 1024) {
+            throw new Error(`Photo #${index + 1} exceeds the 5MB size limit.`);
+          }
+
+          const offlineId = Crypto.randomUUID();
+          await saveOfflinePhoto({
+            id: offlineId,
+            userId: user.id,
+            jobId,
+            blob,
+            mimeType: "image/jpeg",
+            fileName,
+            category,
+            tag,
+            size: blob.size,
+            createdAt: new Date().toISOString(),
+          });
+
+          savedPhotos.push({
+            uri: URL.createObjectURL(blob),
+            mimeType: "image/jpeg",
+            tag,
+            offlineId,
+          });
+          setUploadProgress({ current: index + 1, total: photos.length });
+        }
+
+        return { submissionId, photos: savedPhotos };
+      } catch (error) {
+        await Promise.all(
+          savedPhotos.map(async (photo) => {
+            await removeOfflinePhoto(photo.offlineId);
+            URL.revokeObjectURL(photo.uri);
+          }),
+        );
+        throw error;
+      } finally {
+        setIsUploading(false);
+      }
+    },
+    [user?.id],
+  );
+
+  const restoreOfflinePhotos = useCallback(
+    async (photoIds: string[]): Promise<SavedOfflinePhoto[]> => {
+      if (!user?.id) {
+        throw new Error("Sign in to restore saved photos.");
+      }
+
+      const restored = await Promise.all(
+        photoIds.map(async (photoId) => {
+          const photo = await readOfflinePhoto(photoId);
+          if (!photo || photo.userId !== user.id) {
+            throw new Error("A saved photo is missing from this device.");
+          }
+
+          return {
+            uri: URL.createObjectURL(photo.blob),
+            mimeType: photo.mimeType,
+            tag: photo.tag,
+            offlineId: photo.id,
+          };
+        }),
+      );
+
+      return restored;
+    },
+    [user?.id],
+  );
+
+  const removeSavedOfflinePhoto = useCallback(async (photo: SavedOfflinePhoto) => {
+    await removeOfflinePhoto(photo.offlineId);
+    if (Platform.OS === "web" && photo.uri.startsWith("blob:")) {
+      URL.revokeObjectURL(photo.uri);
+    }
+  }, []);
+
   const commitSuccess = useCallback(async (submissionId: string) => {
-    await clearPendingSubmission(submissionId);
+    try {
+      await clearPendingSubmission(submissionId);
+    } catch (error) {
+      console.warn(
+        "Report was submitted, but its local upload recovery record could not be cleared:",
+        error,
+      );
+    }
   }, []);
 
   const rollbackSubmission = useCallback(
@@ -176,6 +325,9 @@ export function usePhotoUploadPipeline() {
 
   return {
     uploadPhotos,
+    savePhotosOffline,
+    restoreOfflinePhotos,
+    removeSavedOfflinePhoto,
     commitSuccess,
     rollbackSubmission,
     isUploading,

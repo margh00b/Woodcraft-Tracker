@@ -25,7 +25,7 @@ export function MarkoutNotes({
   };
 
   return (
-    <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
+    <View className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-5 shadow-sm">
       <View className="flex-row items-center justify-between mb-2">
         <Text className="text-md font-semibold text-[#85849A] uppercase">
           Notes
@@ -39,10 +39,10 @@ export function MarkoutNotes({
               key={option.buttonLabel}
               disabled={disabled}
               onPress={() => handleQuickInsert(option.noteText)}
-              className={`px-3 py-1 rounded-lg border border-[#E9E8F1] ${
+              className={`px-3 py-1 rounded-lg border border-[#E9E6F3] ${
                 disabled
-                  ? "bg-slate-100 opacity-50"
-                  : "bg-[#F1EEFF] active:bg-[#E2DBFF]"
+                  ? "bg-[#F8F7FC] opacity-50"
+                  : "bg-[#F5F2FF] active:bg-[#E2DBFF]"
               }`}
             >
               <Text className="text-md font-semibold text-[#5141A5]">
@@ -54,9 +54,9 @@ export function MarkoutNotes({
       </View>
 
       <TextInput
-        className="bg-[#F1F1F7] border border-[#E9E8F1] rounded-lg p-3 text-[#17152D] text-sm h-28"
+        className="bg-[#F8F7FC] border border-[#E9E6F3] rounded-lg p-3 text-[#211A48] text-sm h-28"
         placeholder="Add any notes or details for this markout (optional)..."
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#A6A3BB"
         multiline
         editable={!disabled}
         textAlignVertical="top"

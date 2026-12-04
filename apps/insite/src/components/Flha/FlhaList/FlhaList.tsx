@@ -30,8 +30,8 @@ export default function FlhaList({ jobId, onSelectFlha }: FlhaListProps) {
   if (isLoading && forms.length === 0) {
     return (
       <View className="p-8 items-center justify-center">
-        <ActivityIndicator size="small" color="#0f172a" />
-        <Text className="text-xs text-slate-500 mt-2">
+        <ActivityIndicator size="small" color="#5141A5" />
+        <Text className="text-xs text-[#85849A] mt-2">
           Loading assessments...
         </Text>
       </View>
@@ -56,11 +56,11 @@ export default function FlhaList({ jobId, onSelectFlha }: FlhaListProps) {
 
   if (forms.length === 0) {
     return (
-      <View className="p-6 bg-white border border-slate-200 rounded-xl items-center justify-center shadow-sm">
-        <Text className="text-base font-semibold text-slate-800">
+      <View className="p-6 bg-white border border-[#E9E6F3] rounded-xl items-center justify-center shadow-sm">
+        <Text className="text-base font-semibold text-[#302665]">
           No Assessments Logged
         </Text>
-        <Text className="text-xs text-slate-500 text-center mt-1">
+        <Text className="text-xs text-[#85849A] text-center mt-1">
           There are no Field Level Hazard Assessments submitted for this job
           yet.
         </Text>
@@ -78,21 +78,21 @@ export default function FlhaList({ jobId, onSelectFlha }: FlhaListProps) {
         renderItem={({ item }) => (
           <Pressable
             onPress={() => onSelectFlha?.(item.id)}
-            className="bg-white p-4 rounded-xl border border-slate-200 mb-3 shadow-sm active:bg-slate-50"
+            className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-3 shadow-sm active:bg-[#F8F7FC]"
           >
             <View className="flex-row justify-between items-center mb-3">
-              <View className="bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
-                <Text className="text-xs font-bold text-slate-800">
+              <View className="bg-[#F1EEFF] px-2.5 py-1 rounded-md border border-[#E9E6F3]">
+                <Text className="text-xs font-bold text-[#302665]">
                   FLHA #{`${item.id}`}
                 </Text>
               </View>
 
               <View className="items-end">
-                <Text className="text-xs font-medium text-slate-400 uppercase tracking-wider">
+                <Text className="text-xs font-medium text-[#A6A3BB] uppercase tracking-wider">
                   Submitted By
                 </Text>
                 <Text
-                  className="text-md font-semibold text-slate-800"
+                  className="text-md font-semibold text-[#302665]"
                   numberOfLines={1}
                 >
                   {item.submitted_by || "Unknown"}
@@ -100,12 +100,12 @@ export default function FlhaList({ jobId, onSelectFlha }: FlhaListProps) {
               </View>
             </View>
 
-            <View className="pt-2 border-t border-slate-100 flex-row justify-between items-center">
+            <View className="pt-2 border-t border-[#F1EEFF] flex-row justify-between items-center">
               <View>
-                <Text className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mb-0.5">
+                <Text className="text-[10px] font-medium text-[#A6A3BB] uppercase tracking-wider mb-0.5">
                   Created
                 </Text>
-                <Text className="text-xs font-medium text-slate-600">
+                <Text className="text-xs font-medium text-[#68677D]">
                   {item.created_at
                     ? new Date(item.created_at).toLocaleDateString(undefined, {
                         month: "short",
@@ -120,10 +120,10 @@ export default function FlhaList({ jobId, onSelectFlha }: FlhaListProps) {
 
               {Boolean(item.updated_at) && (
                 <View className="items-end">
-                  <Text className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mb-0.5">
+                  <Text className="text-[10px] font-medium text-[#A6A3BB] uppercase tracking-wider mb-0.5">
                     Updated
                   </Text>
-                  <Text className="text-xs font-medium text-slate-600">
+                  <Text className="text-xs font-medium text-[#68677D]">
                     {new Date(item.updated_at!).toLocaleDateString(undefined, {
                       month: "short",
                       day: "numeric",

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { useState } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 interface TopBarProps {
@@ -42,42 +42,77 @@ export default function TopBar({
     }
   };
 
+  const isOnline = status.toLowerCase() === "online";
+
   return (
-    <View className="flex-row justify-between items-center px-5 py-3.5 bg-white border-b border-slate-200 shadow-sm">
+    <View className="flex-row items-center justify-between border-b border-[#E9E6F3] bg-white px-5 py-3 shadow-sm">
       <View className="flex-row items-center gap-3">
         <View className="relative">
-          <View className="w-10 h-10 rounded-full bg-slate-900 justify-center items-center">
-            <Text className="text-white font-bold text-xs">{avatarText}</Text>
+          <View className="h-10 w-10 items-center justify-center rounded-2xl bg-[#5141A5]">
+            <Text className="text-xs font-bold text-white">{avatarText}</Text>
           </View>
-
-          {status === "Online" && (
-            <View className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
-          )}
+          <View
+            className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${
+              isOnline ? "bg-emerald-500" : "bg-amber-500"
+            }`}
+          />
         </View>
 
         <View>
-          <Text className="font-semibold text-slate-900 text-sm">{name}</Text>
-          <Text className="text-xs text-slate-500">{role}</Text>
+          <Text className="text-sm font-bold text-[#211A48]">{name}</Text>
+          <Text className="mt-0.5 text-xs font-medium text-[#85849A]">
+            {role}
+          </Text>
         </View>
       </View>
 
       <View className="flex-row items-center gap-2">
-        {role === "installer" && (
+        <View
+          className={`flex-row items-center gap-1.5 rounded-full border px-2.5 py-1.5 ${
+            isOnline
+              ? "border-emerald-100 bg-emerald-50"
+              : "border-amber-100 bg-amber-50"
+          }`}
+        >
+          <View
+            className={`h-1.5 w-1.5 rounded-full ${
+              isOnline ? "bg-emerald-500" : "bg-amber-500"
+            }`}
+          />
+          <Text
+            className={`text-[10px] font-bold ${
+              isOnline ? "text-emerald-700" : "text-amber-700"
+            }`}
+          >
+            {status}
+          </Text>
+        </View>
+
+        {role.toLowerCase() === "installer" && (
           <Pressable
             onPress={handleRefresh}
             disabled={isRefreshing}
-            className="h-10 w-10 items-center justify-center rounded-full bg-slate-100 active:bg-slate-200"
-            style={{ opacity: isRefreshing ? 0.5 : 1 }}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh assigned jobs"
+            className="h-9 w-9 items-center justify-center rounded-xl border border-[#E9E6F3] bg-[#F8F7FC] active:bg-[#F1EEFF]"
+            style={{ opacity: isRefreshing ? 0.65 : 1 }}
           >
-            <Ionicons name="refresh" size={20} color="#6654D9" />
+            {isRefreshing ? (
+              <ActivityIndicator size="small" color="#5141A5" />
+            ) : (
+              <Ionicons name="refresh" size={18} color="#5141A5" />
+            )}
           </Pressable>
         )}
 
         <Pressable
-          className="bg-slate-100 active:bg-slate-200 px-3.5 py-2 rounded-lg items-center border border-slate-200"
+          className="flex-row items-center gap-1.5 rounded-xl border border-[#E9E6F3] bg-[#F8F7FC] px-3 py-2 active:bg-[#F1EEFF]"
           onPress={signout}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
         >
-          <Text className="text-slate-700 font-semibold text-xs">Sign Out</Text>
+          <Ionicons name="log-out-outline" size={15} color="#5141A5" />
+          <Text className="text-xs font-bold text-[#5141A5]">Sign Out</Text>
         </Pressable>
       </View>
     </View>

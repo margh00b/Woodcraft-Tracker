@@ -65,24 +65,24 @@ export default function SignInScreen() {
 
   return (
     <KeyboardAvoidingView
-      className="flex-1 bg-[#F1F1F7]"
+      className="flex-1 bg-[#F8F7FC]"
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#17152D" />
+      <StatusBar barStyle="light-content" backgroundColor="#5141A5" />
 
       <ScrollView
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="bg-[#17152D] px-7 pt-16 pb-24 overflow-hidden">
+        <View className="bg-[#5141A5] px-7 pt-16 pb-24 overflow-hidden">
           <View className="absolute -right-16 -top-12 w-64 h-64 rounded-full border-[35px] border-white/[0.025]" />
           <View className="absolute -right-4 top-16 w-32 h-32 rounded-full border border-violet-300/10" />
           <View className="absolute left-24 -bottom-20 w-52 h-52 rounded-full bg-violet-600/10" />
 
           <View className="flex-row items-center mb-12">
-            <View className="w-12 h-12 rounded-2xl bg-[#6654D9] items-center justify-center mr-3">
-              <Text className="text-white text-2xl font-black">W</Text>
+            <View className="w-12 h-12 rounded-2xl bg-white items-center justify-center mr-3 shadow-sm">
+              <Text className="text-[#5141A5] text-2xl font-black">W</Text>
             </View>
 
             <View>
@@ -107,7 +107,7 @@ export default function SignInScreen() {
           <View
             className="bg-white rounded-[26px] p-6 border border-white"
             style={{
-              shadowColor: "#17152D",
+              shadowColor: "#5141A5",
               shadowOffset: { width: 0, height: 8 },
               shadowOpacity: 0.1,
               shadowRadius: 18,
@@ -116,26 +116,26 @@ export default function SignInScreen() {
           >
             <View className="flex-row items-center justify-between mb-7">
               <View>
-                <Text className="text-[22px] font-extrabold text-[#17152D]">
+                <Text className="text-[22px] font-extrabold text-[#211A48]">
                   Sign In
                 </Text>
-                <Text className="text-slate-400 text-xs mt-1">
+                <Text className="text-[#A6A3BB] text-xs mt-1">
                   Access your InSite account
                 </Text>
               </View>
 
-              <View className="w-12 h-12 rounded-2xl bg-[#F1EEFF] items-center justify-center">
-                <Text className="text-[#6654D9] text-2xl font-bold">→</Text>
+              <View className="w-12 h-12 rounded-2xl bg-[#F5F2FF] items-center justify-center">
+                <Text className="text-[#5141A5] text-2xl font-bold">→</Text>
               </View>
             </View>
 
-            <Text className="text-[11px] font-bold text-slate-600 tracking-[1.5px] mb-2">
+            <Text className="text-[11px] font-bold text-[#68677D] tracking-[1.5px] mb-2">
               USERNAME
             </Text>
 
-            <View className="h-[54px] flex-row items-center bg-[#F7F7FB] border border-[#E9E8F1] rounded-2xl px-4 mb-5">
+            <View className="h-[54px] flex-row items-center bg-[#F8F7FC] border border-[#E9E6F3] rounded-2xl px-4 mb-5">
               <View className="w-8 h-8 rounded-lg bg-white items-center justify-center mr-3">
-                <Text className="text-[#6654D9] font-bold text-base">@</Text>
+                <Text className="text-[#5141A5] font-bold text-base">@</Text>
               </View>
 
               <TextInput
@@ -144,31 +144,31 @@ export default function SignInScreen() {
                 autoComplete="username"
                 value={username}
                 placeholder="Enter your username"
-                placeholderTextColor="#A1A1B5"
+                placeholderTextColor="#A6A3BB"
                 onChangeText={(value) => {
                   setUsername(value);
                   setErrorMessage("");
                 }}
-                className="flex-1 text-sm text-[#17152D] h-full"
+                className="flex-1 text-sm text-[#211A48] h-full"
                 returnKeyType="next"
               />
             </View>
 
             <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-[11px] font-bold text-slate-600 tracking-[1.5px]">
+              <Text className="text-[11px] font-bold text-[#68677D] tracking-[1.5px]">
                 PASSWORD
               </Text>
             </View>
 
-            <View className="h-[54px] flex-row items-center bg-[#F7F7FB] border border-[#E9E8F1] rounded-2xl px-4 mb-7">
+            <View className="h-[54px] flex-row items-center bg-[#F8F7FC] border border-[#E9E6F3] rounded-2xl px-4 mb-7">
               <View className="w-8 h-8 rounded-lg bg-white items-center justify-center mr-3">
-                <Text className="text-[#6654D9] text-base">●</Text>
+                <Text className="text-[#5141A5] text-base">●</Text>
               </View>
 
               <TextInput
                 value={password}
                 placeholder="Enter your password"
-                placeholderTextColor="#A1A1B5"
+                placeholderTextColor="#A6A3BB"
                 secureTextEntry={!showPassword}
                 autoComplete="current-password"
                 onChangeText={(value) => {
@@ -176,7 +176,7 @@ export default function SignInScreen() {
                   setErrorMessage("");
                 }}
                 onSubmitEditing={onSignInPress}
-                className="flex-1 text-sm text-[#17152D] h-full"
+                className="flex-1 text-sm text-[#211A48] h-full"
                 returnKeyType="go"
               />
 
@@ -184,7 +184,7 @@ export default function SignInScreen() {
                 onPress={() => setShowPassword(!showPassword)}
                 hitSlop={10}
               >
-                <Text className="text-[10px] font-extrabold text-[#6654D9] tracking-wider">
+                <Text className="text-[10px] font-extrabold text-[#5141A5] tracking-wider">
                   {showPassword ? "HIDE" : "SHOW"}
                 </Text>
               </Pressable>
@@ -232,7 +232,7 @@ export default function SignInScreen() {
                 <Text className="text-emerald-600 text-[10px]">✓</Text>
               </View>
 
-              <Text className="text-slate-400 text-[11px]">
+              <Text className="text-[#A6A3BB] text-[11px]">
                 Secure access for authorized personnel
               </Text>
             </View>
@@ -240,17 +240,17 @@ export default function SignInScreen() {
         </View>
 
         <View className="flex-1 justify-end items-center px-6 pt-10 pb-8">
-          <Text className="text-[#17152D] text-xs font-extrabold tracking-[3px]">
+          <Text className="text-[#211A48] text-xs font-extrabold tracking-[3px]">
             INSITE
           </Text>
 
-          <View className="w-8 h-[2px] bg-[#6654D9] rounded-full my-3" />
+          <View className="w-8 h-[2px] bg-[#5141A5] rounded-full my-3" />
 
-          <Text className="text-[10px] text-slate-400 font-semibold tracking-[1.5px]">
+          <Text className="text-[10px] text-[#A6A3BB] font-semibold tracking-[1.5px]">
             FIELD OPERATIONS PLATFORM
           </Text>
 
-          <Text className="text-[10px] text-slate-300 mt-3">
+          <Text className="text-[10px] text-[#A6A3BB] mt-3">
             WOODCRAFT KITCHEN CABINETS
           </Text>
         </View>

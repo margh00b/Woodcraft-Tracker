@@ -148,60 +148,60 @@ export function PhotoPickerModal({
           />
 
           <View className="rounded-t-3xl bg-white px-5 pt-3 pb-8">
-            <View className="self-center h-1.5 w-12 rounded-full bg-slate-300 mb-5" />
+            <View className="self-center h-1.5 w-12 rounded-full bg-[#A6A0D4] mb-5" />
 
-            <Text className="text-xl font-bold text-slate-900">Add Photos</Text>
+            <Text className="text-xl font-bold text-[#211A48]">Add Photos</Text>
 
-            <Text className="text-sm text-slate-500 mt-1 mb-5">
+            <Text className="text-sm text-[#85849A] mt-1 mb-5">
               Add photos for {targetLabel}.
             </Text>
 
             <Pressable
               disabled={isPicking || !target}
               onPress={() => void handleTakePhoto()}
-              className="flex-row items-center rounded-2xl border border-slate-200 bg-slate-50 p-4 mb-3 active:bg-slate-100"
+              className="flex-row items-center rounded-2xl border border-[#E9E6F3] bg-[#F8F7FC] p-4 mb-3 active:bg-[#F1EEFF]"
             >
-              <View className="h-12 w-12 items-center justify-center rounded-xl bg-slate-900">
+              <View className="h-12 w-12 items-center justify-center rounded-xl bg-[#5141A5]">
                 <Text className="text-2xl text-white">📷</Text>
               </View>
 
               <View className="flex-1 ml-4">
-                <Text className="text-base font-semibold text-slate-900">
+                <Text className="text-base font-semibold text-[#211A48]">
                   Take Photo
                 </Text>
-                <Text className="text-sm text-slate-500 mt-1">
+                <Text className="text-sm text-[#85849A] mt-1">
                   Take several photos, one at a time.
                 </Text>
               </View>
 
-              <Text className="text-xl text-slate-400">›</Text>
+              <Text className="text-xl text-[#A6A3BB]">›</Text>
             </Pressable>
 
             <Pressable
               disabled={isPicking || !target}
               onPress={() => void handleChoosePhotos()}
-              className="flex-row items-center rounded-2xl border border-slate-200 bg-slate-50 p-4 active:bg-slate-100"
+              className="flex-row items-center rounded-2xl border border-[#E9E6F3] bg-[#F8F7FC] p-4 active:bg-[#F1EEFF]"
             >
-              <View className="h-12 w-12 items-center justify-center rounded-xl bg-indigo-100">
+              <View className="h-12 w-12 items-center justify-center rounded-xl bg-[#F1EEFF]">
                 <Text className="text-2xl">🖼️</Text>
               </View>
 
               <View className="flex-1 ml-4">
-                <Text className="text-base font-semibold text-slate-900">
+                <Text className="text-base font-semibold text-[#211A48]">
                   Choose from Library
                 </Text>
-                <Text className="text-sm text-slate-500 mt-1">
+                <Text className="text-sm text-[#85849A] mt-1">
                   Select multiple photos in one go.
                 </Text>
               </View>
 
-              <Text className="text-xl text-slate-400">›</Text>
+              <Text className="text-xl text-[#A6A3BB]">›</Text>
             </Pressable>
 
             {isPicking && (
               <View className="flex-row items-center justify-center mt-5">
                 <ActivityIndicator />
-                <Text className="ml-2 text-sm text-slate-500">
+                <Text className="ml-2 text-sm text-[#85849A]">
                   Opening photo picker...
                 </Text>
               </View>
@@ -212,7 +212,7 @@ export function PhotoPickerModal({
               onPress={onClose}
               className="items-center py-4 mt-2"
             >
-              <Text className="text-base font-semibold text-slate-600">
+              <Text className="text-base font-semibold text-[#68677D]">
                 Cancel
               </Text>
             </Pressable>
@@ -229,20 +229,20 @@ export function PhotoPickerModal({
         <View className="flex-1 justify-center items-center bg-black/50 px-6">
           <View className="w-full rounded-3xl bg-white p-6">
             <View className="flex-row justify-center gap-3">
-              <Text className="text-xl font-bold text-slate-900">
+              <Text className="text-xl font-bold text-[#211A48]">
                 Photo captured
               </Text>
               <Text className=" text-xl text-emerald-700">✓</Text>
             </View>
 
-            <Text className="text-sm text-slate-500 mt-2 mb-6">
+            <Text className="text-sm text-[#85849A] mt-2 mb-6">
               {capturedCount} {capturedCount === 1 ? "photo" : "photos"}{" "}
               captured. Would you like to take another?
             </Text>
 
             <Pressable
               onPress={() => handlePhotoChoice(true)}
-              className="rounded-xl bg-slate-900 py-4 items-center"
+              className="rounded-xl bg-[#5141A5] py-4 items-center"
             >
               <Text className="text-base font-semibold text-white">
                 Take Another Photo
@@ -251,9 +251,9 @@ export function PhotoPickerModal({
 
             <Pressable
               onPress={() => handlePhotoChoice(false)}
-              className="rounded-xl bg-slate-100 py-4 items-center mt-3"
+              className="rounded-xl bg-[#F1EEFF] py-4 items-center mt-3"
             >
-              <Text className="text-base font-semibold text-slate-700">
+              <Text className="text-base font-semibold text-[#49475F]">
                 Done
               </Text>
             </Pressable>

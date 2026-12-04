@@ -8,8 +8,8 @@ export default function MarkoutEditScreen() {
 
   if (!id) {
     return (
-      <View className="flex-1 bg-slate-50 items-center justify-center p-6">
-        <Text className="text-slate-700 font-semibold text-center">
+      <View className="flex-1 bg-[#F8F7FC] items-center justify-center p-6">
+        <Text className="text-[#49475F] font-semibold text-center">
           Markout ID not found.
         </Text>
       </View>

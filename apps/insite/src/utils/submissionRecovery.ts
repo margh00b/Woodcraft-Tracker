@@ -160,6 +160,26 @@ export async function recoverOrphanedUploads(
       continue;
     }
 
+    const { data: inspectionReport, error: inspectionError } = await supabase
+      .schema("insite")
+      .from("inspection_reports")
+      .select("id")
+      .eq("idempotency_key", entry.idempotencyKey)
+      .maybeSingle();
+
+    if (inspectionError) {
+      console.warn(
+        "Could not verify pending inspection report; retaining its files:",
+        inspectionError.message,
+      );
+      continue;
+    }
+
+    if (inspectionReport) {
+      await clearPendingSubmission(key);
+      continue;
+    }
+
     const { error: removeError } = entry.paths.length
       ? await supabase.storage.from("job_files").remove(entry.paths)
       : { error: null };

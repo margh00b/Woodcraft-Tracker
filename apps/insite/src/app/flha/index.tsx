@@ -17,15 +17,15 @@ export default function FlhaScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#F1F1F7]">
-      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
+    <View className="flex-1 bg-[#F8F7FC]">
+      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E6F3]">
         <Pressable
-          className="px-3 py-2 rounded-xl bg-[#F1EEFF] border border-[#E4DFFF]"
+          className="px-3 py-2 rounded-xl bg-[#F5F2FF] border border-[#E4DFFF]"
           onPress={() => router.back()}
         >
           <Text className="text-[#5141A5] font-semibold">← Back</Text>
         </Pressable>
-        <Text className="text-lg font-bold text-[#17152D]">FLHA Forms</Text>
+        <Text className="text-lg font-bold text-[#211A48]">FLHA Forms</Text>
         <View className="w-12" />
       </View>
 

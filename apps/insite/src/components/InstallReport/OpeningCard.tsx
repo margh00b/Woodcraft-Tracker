@@ -42,12 +42,12 @@ export function OpeningCard({
     <View
       className={`mb-4 rounded-xl border p-4 shadow-sm ${
         isNotApplicable
-          ? "border-[#E9E8F1] bg-[#F1EEFF]"
-          : "border-[#E9E8F1] bg-white"
+          ? "border-[#E9E6F3] bg-[#F5F2FF]"
+          : "border-[#E9E6F3] bg-white"
       }`}
     >
       <View className="flex-row items-center justify-between mb-4">
-        <Text className="flex-1 text-sm font-bold text-[#17152D] mr-2">
+        <Text className="flex-1 text-sm font-bold text-[#211A48] mr-2">
           {opening.label}
           {opening.isMandatory && <Text className="text-rose-500"> *</Text>}
         </Text>
@@ -58,7 +58,7 @@ export function OpeningCard({
             value={isNotApplicable}
             onValueChange={onToggleNotApplicable}
             disabled={disabled}
-            trackColor={{ false: "#cbd5e1", true: "#64748b" }}
+            trackColor={{ false: "#D5C9FF", true: "#5141A5" }}
             thumbColor="#ffffff"
           />
 
@@ -77,9 +77,9 @@ export function OpeningCard({
         >
           {opening.id != "fridge_opening" ? (
             <TextInput
-              className="bg-[#F1F1F7] border border-[#E9E8F1] rounded-lg p-3 text-[#17152D] text-sm mb-3"
+              className="bg-[#F8F7FC] border border-[#E9E6F3] rounded-lg p-3 text-[#211A48] text-sm mb-3"
               placeholder="Enter exact measurement/location (e.g., 36.5)"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor="#A6A3BB"
               keyboardType="email-address"
               value={opening.measurement}
               onChangeText={onMeasurementChange}
@@ -88,18 +88,18 @@ export function OpeningCard({
           ) : (
             <View className="flex-row gap-3 justify-center mb-3">
               <TextInput
-                className="bg-[#F1F1F7] w-[50%] border border-[#E9E8F1] rounded-lg p-3 text-[#17152D] text-sm mb-2"
+                className="bg-[#F8F7FC] w-[50%] border border-[#E9E6F3] rounded-lg p-3 text-[#211A48] text-sm mb-2"
                 placeholder="Top (e.g., 36.5)"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor="#A6A3BB"
                 keyboardType="decimal-pad"
                 value={top}
                 onChangeText={(t) => updateMeasurementString(t, bottom)}
                 editable={!disabled && !isNotApplicable}
               />
               <TextInput
-                className="bg-[#F1F1F7] w-[50%] border border-[#E9E8F1] rounded-lg p-3 text-[#17152D] text-sm mb-2"
+                className="bg-[#F8F7FC] w-[50%] border border-[#E9E6F3] rounded-lg p-3 text-[#211A48] text-sm mb-2"
                 placeholder="Bottom (e.g., 36.5)"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor="#A6A3BB"
                 keyboardType="decimal-pad"
                 value={bottom}
                 onChangeText={(b) => updateMeasurementString(top, b)}
@@ -121,7 +121,7 @@ export function OpeningCard({
             pointerEvents="none"
             className="absolute inset-0 items-center justify-center"
           >
-            <View className="rounded-lg border border-slate-300 bg-[#F1EEFF]/95 px-4 py-2">
+            <View className="rounded-lg border border-[#D5C9FF] bg-[#F5F2FF]/95 px-4 py-2">
               <Text className="text-sm font-semibold text-[#68677D]">
                 Not applicable
               </Text>

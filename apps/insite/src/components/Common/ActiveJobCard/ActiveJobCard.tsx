@@ -39,7 +39,7 @@ export default function ActiveJobCard({
 
   return (
     <View
-      className={`rounded-[22px] border border-[#E9E8F1] shadow-sm ${
+      className={`rounded-[20px] border border-[#E9E6F3] shadow-sm ${
         isCompact ? "p-3.5" : "p-4 mb-5"
       } ${className || "bg-white"}`}
     >
@@ -55,13 +55,13 @@ export default function ActiveJobCard({
         )}
 
         <View className="flex-row flex-wrap items-center gap-1.5">
-          <View className="rounded-md border border-slate-900 bg-[#5141A5] px-2.5 py-1">
+          <View className="rounded-md border border-[#5141A5] bg-[#5141A5] px-2.5 py-1">
             <Text className="text-sm font-bold text-white">
               #{baseJobNumber}
             </Text>
           </View>
           {suffixes.length > 0 && (
-            <View className="rounded border border-[#E9E8F1] bg-[#F1EEFF] px-2 py-0.5">
+            <View className="rounded border border-[#E9E6F3] bg-[#F5F2FF] px-2 py-0.5">
               <Text className="text-sm font-semibold text-[#68677D]">
                 - {suffixes.join(", ")}
               </Text>
@@ -69,7 +69,7 @@ export default function ActiveJobCard({
           )}
         </View>
       </View>
-      <Text className="text-lg font-bold text-[#302D4B]">
+      <Text className="text-lg font-bold text-[#211A48]">
         {job.sales_orders?.shipping_client_name || "Client Name N/A"}
       </Text>
       <Text className="mt-0.5 text-md text-[#68677D]">

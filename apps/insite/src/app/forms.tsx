@@ -71,8 +71,8 @@ export default function FormsScreen() {
 
   if (!jobId) {
     return (
-      <View className="flex-1 items-center justify-center bg-[#F1F1F7] px-6">
-        <Text className="text-center text-base font-semibold text-[#302D4B]">
+      <View className="flex-1 items-center justify-center bg-[#F8F7FC] px-6">
+        <Text className="text-center text-base font-bold text-[#211A48]">
           No job selected
         </Text>
         <Text className="mt-2 text-center text-sm text-[#85849A]">
@@ -96,9 +96,9 @@ export default function FormsScreen() {
 
   if (isLoadingJob || (jobId && selectedJob?.id !== jobId)) {
     return (
-      <View className="flex-1 items-center justify-center bg-[#F1F1F7]">
-        <ActivityIndicator size="large" color="#6654D9" />
-        <Text className="mt-3 text-sm text-[#85849A]">
+      <View className="flex-1 items-center justify-center bg-[#F8F7FC]">
+        <ActivityIndicator size="large" color="#5141A5" />
+        <Text className="mt-3 text-sm text-[#68677D]">
           Loading active job...
         </Text>
       </View>
@@ -107,8 +107,8 @@ export default function FormsScreen() {
 
   if (!selectedJob) {
     return (
-      <View className="flex-1 items-center justify-center bg-[#F1F1F7] px-6">
-        <Text className="text-center text-base font-semibold text-[#302D4B]">
+      <View className="flex-1 items-center justify-center bg-[#F8F7FC] px-6">
+        <Text className="text-center text-base font-bold text-[#211A48]">
           Job not available
         </Text>
         <Text className="mt-2 text-center text-sm text-[#85849A]">
@@ -132,7 +132,7 @@ export default function FormsScreen() {
   }
 
   return (
-    <View className="flex-1 bg-[#F1F1F7]">
+    <View className="flex-1 bg-[#F8F7FC]">
       <ScrollView
         className="flex-1 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
@@ -141,7 +141,7 @@ export default function FormsScreen() {
         <View className="flex-row justify-between items-center mb-2">
           <Pressable
             onPress={() => router.back()}
-            className="self-start flex-row items-center rounded-lg border border-[#E9E8F1] bg-white px-3 py-2"
+            className="self-start flex-row items-center rounded-xl border border-[#E9E6F3] bg-white px-3 py-2"
             accessibilityRole="button"
             accessibilityLabel="Go back to dashboard"
           >
@@ -150,7 +150,7 @@ export default function FormsScreen() {
             </Text>
             <Text className="text-sm font-semibold text-[#5141A5]">Back</Text>
           </Pressable>
-          <Text className="text-xl font-bold text-[#5141A5] text-center">
+          <Text className="text-xl font-bold text-[#211A48] text-center">
             Forms & Details
           </Text>
           <View className="w-12" />
@@ -167,7 +167,7 @@ export default function FormsScreen() {
               title="Markout"
               badge={markouts.length}
               description={`${markouts.length} report${markouts.length === 1 ? "" : "s"} submitted`}
-              icon="✏️"
+              icon="create-outline"
               onPress={() =>
                 router.push({
                   pathname: "/markouts",
@@ -181,7 +181,7 @@ export default function FormsScreen() {
             title="Field Level Hazard Assessment"
             badge={flhaForms.length}
             description={`${flhaForms.length} form${flhaForms.length === 1 ? "" : "s"} submitted`}
-            icon="⚠️"
+            icon="shield-checkmark-outline"
             onPress={() =>
               router.push({
                 pathname: "/flha",
@@ -195,7 +195,7 @@ export default function FormsScreen() {
               title="Installation Reports"
               badge={installationReports.length}
               description={`${installationReports.length} report${installationReports.length === 1 ? "" : "s"} submitted`}
-              icon="🛠️"
+              icon="construct-outline"
               onPress={() =>
                 router.push({
                   pathname: "/install-reports",
@@ -209,7 +209,7 @@ export default function FormsScreen() {
               title="Inspection Reports"
               badge={inspectionReports.length}
               description={`${inspectionReports.length} report${inspectionReports.length === 1 ? "" : "s"} submitted`}
-              icon="🔎"
+              icon="search-outline"
               onPress={() =>
                 router.push({
                   pathname: "/inspection-reports",

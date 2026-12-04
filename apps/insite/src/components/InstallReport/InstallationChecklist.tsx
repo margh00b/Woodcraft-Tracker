@@ -27,13 +27,13 @@ export function InstallationChecklist({
           <Pressable
             key={item.key}
             onPress={() => onChange(item.key)}
-            className="flex-row items-center bg-white p-4 rounded-xl border border-[#E9E8F1] mb-2.5 shadow-sm active:bg-[#F1F1F7]"
+            className="flex-row items-center bg-white p-4 rounded-xl border border-[#E9E6F3] mb-2.5 shadow-sm active:bg-[#F8F7FC]"
           >
             <View
               className={`w-5 h-5 rounded-md border items-center justify-center mr-3 ${
                 checked
-                  ? "bg-[#5141A5] border-slate-900"
-                  : "border-slate-300 bg-[#F1F1F7]"
+                  ? "bg-[#5141A5] border-[#5141A5]"
+                  : "border-[#D5C9FF] bg-[#F8F7FC]"
               }`}
             >
               {checked && (
@@ -41,7 +41,7 @@ export function InstallationChecklist({
               )}
             </View>
 
-            <Text className="flex-1 text-sm font-medium text-[#302D4B]">
+            <Text className="flex-1 text-sm font-medium text-[#211A48]">
               {item.label}
             </Text>
           </Pressable>

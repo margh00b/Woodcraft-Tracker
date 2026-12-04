@@ -108,23 +108,23 @@ export default function HomeScreen() {
   const tabs: ScheduledTab[] = ["All", "Today", "This Week"];
 
   return (
-    <View className="flex-1 bg-slate-50">
+    <View className="flex-1 bg-[#F8F7FC]">
       <ScrollView
         className="flex-1 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Text className="mb-1 text-2xl font-bold text-slate-900">
+        <Text className="mb-1 text-2xl font-bold text-[#211A48]">
           Dashboard
         </Text>
-        <Text className="mb-5 text-sm text-slate-500">
+        <Text className="mb-5 text-sm text-[#85849A]">
           Search for a job or select one assigned to you.
         </Text>
         <JobSearchBar />
 
         {searchResultJob && (
-          <View className="mb-6 mt-1 rounded-[22px] border border-[#E9E8F1] bg-white p-4">
+          <View className="mb-6 mt-1 rounded-[22px] border border-[#E9E6F3] bg-white p-4">
             <ActiveJobCard
               job={searchResultJob}
               relatedJobs={matchingJobs}
@@ -181,7 +181,7 @@ export default function HomeScreen() {
 
             {isAssignedJobsLoading ? (
               <View className="items-center py-8">
-                <ActivityIndicator size="large" color="#6654D9" />
+                <ActivityIndicator size="large" color="#5141A5" />
                 <Text className="mt-3 text-sm text-[#85849A]">
                   Loading your jobs...
                 </Text>
@@ -201,7 +201,7 @@ export default function HomeScreen() {
             ) : (isScheduledJobsUser
                 ? scheduledJobs.length
                 : groupedJobs.length) === 0 ? (
-              <View className="rounded-xl border border-[#E9E8F1] bg-white p-4">
+              <View className="rounded-xl border border-[#E9E6F3] bg-white p-4">
                 <Text className="text-sm text-[#68677D]">
                   {isMarkoutsUser
                     ? `No markouts scheduled for ${scheduledTab.toLowerCase()}.`
@@ -286,25 +286,25 @@ export default function HomeScreen() {
                     return (
                       <Pressable
                         key={`${job.id}-${job.job_number}`}
-                        className="mb-3 rounded-xl border border-[#E9E8F1] bg-white p-4 active:bg-[#F1EEFF]"
+                        className="mb-3 rounded-xl border border-[#E9E6F3] bg-white p-4 active:bg-[#F5F2FF]"
                         onPress={() => openForms(job)}
                       >
                         <View className="mb-2 flex-row items-center justify-between">
                           <View className="flex-row flex-wrap items-center gap-2">
-                            <View className="rounded-md border border-slate-900 bg-[#5141A5] px-2.5 py-1">
+                            <View className="rounded-md border border-[#5141A5] bg-[#5141A5] px-2.5 py-1">
                               <Text className="text-xs font-bold text-white">
                                 #{job.job_base_number}
                               </Text>
                             </View>
                             {suffixes.length > 0 && (
-                              <View className="rounded border border-[#E9E8F1] bg-[#F1EEFF] px-2 py-1">
+                              <View className="rounded border border-[#E9E6F3] bg-[#F5F2FF] px-2 py-1">
                                 <Text className="text-xs font-semibold text-[#68677D]">
                                   - {suffixes.join(", ")}
                                 </Text>
                               </View>
                             )}
                           </View>
-                          <Text className="text-sm font-semibold text-blue-700">
+                          <Text className="text-sm font-semibold text-[#5141A5]">
                             Select →
                           </Text>
                         </View>
@@ -361,7 +361,7 @@ export default function HomeScreen() {
                     disabled={isLoadingMoreAssignedJobs}
                   >
                     {isLoadingMoreAssignedJobs ? (
-                      <ActivityIndicator color="#6654D9" />
+                      <ActivityIndicator color="#5141A5" />
                     ) : (
                       <Text className="font-semibold text-[#5141A5]">
                         Load More

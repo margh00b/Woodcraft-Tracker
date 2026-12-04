@@ -20,7 +20,7 @@ export function PhotoGrid({
         <View key={`${photo.uri}-${index}`} className="relative w-20 h-20">
           <Image
             source={{ uri: photo.uri }}
-            className="w-full h-full rounded-md bg-slate-100"
+            className="w-full h-full rounded-md bg-[#F1EEFF]"
             resizeMode="cover"
           />
 
@@ -38,9 +38,9 @@ export function PhotoGrid({
       {!disabled && (
         <Pressable
           onPress={onAdd}
-          className="w-20 h-20 border-2 border-dashed border-slate-300 bg-slate-50 rounded-md items-center justify-center active:bg-slate-100"
+          className="w-20 h-20 border-2 border-dashed border-[#D5C9FF] bg-[#F8F7FC] rounded-md items-center justify-center active:bg-[#F1EEFF]"
         >
-          <Text className="text-slate-400 text-2xl font-light">+</Text>
+          <Text className="text-[#A6A3BB] text-2xl font-light">+</Text>
         </Pressable>
       )}
     </View>

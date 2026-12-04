@@ -48,7 +48,7 @@ export function FormSubmissionsList({
   if (isLoading && reports.length === 0) {
     return (
       <View className="p-8 items-center justify-center">
-        <ActivityIndicator size="small" color="#6654D9" />
+        <ActivityIndicator size="small" color="#5141A5" />
         <Text className="text-sm text-[#85849A] mt-2">
           Loading {itemLabel.toLowerCase()}s...
         </Text>
@@ -74,8 +74,8 @@ export function FormSubmissionsList({
 
   if (reports.length === 0) {
     return (
-      <View className="p-6 bg-white border border-[#E9E8F1] rounded-xl items-center justify-center shadow-sm">
-        <Text className="text-base font-semibold text-[#302D4B]">
+      <View className="p-6 bg-white border border-[#E9E6F3] rounded-xl items-center justify-center shadow-sm">
+        <Text className="text-base font-semibold text-[#211A48]">
           {emptyTitle || `No ${itemLabel}s Logged`}
         </Text>
         <Text className="text-sm text-[#85849A] text-center mt-1">
@@ -96,21 +96,21 @@ export function FormSubmissionsList({
         renderItem={({ item }) => (
           <Pressable
             onPress={() => onSelectReport?.(item.id)}
-            className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-3 shadow-sm active:bg-[#F1F1F7]"
+            className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-3 shadow-sm active:bg-[#F8F7FC]"
           >
             <View className="flex-row justify-between items-center mb-3">
-              <View className="bg-[#F1EEFF] px-2.5 py-1 rounded-md border border-[#E9E8F1]">
-                <Text className="text-sm font-bold text-[#302D4B]">
+              <View className="bg-[#F5F2FF] px-2.5 py-1 rounded-md border border-[#E9E6F3]">
+                <Text className="text-sm font-bold text-[#211A48]">
                   {itemLabel} #{item.id}
                 </Text>
               </View>
 
               <View className="items-end">
-                <Text className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
+                <Text className="text-[10px] font-medium text-[#A6A3BB] uppercase tracking-wider">
                   Submitted By
                 </Text>
                 <Text
-                  className="text-sm font-semibold text-[#302D4B]"
+                  className="text-sm font-semibold text-[#211A48]"
                   numberOfLines={1}
                 >
                   {item.submitted_by || "Unknown"}
@@ -118,9 +118,9 @@ export function FormSubmissionsList({
               </View>
             </View>
 
-            <View className="pt-2 border-t border-slate-100 flex-row justify-between items-center">
+            <View className="pt-2 border-t border-[#F1F1F7] flex-row justify-between items-center">
               <View>
-                <Text className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mb-0.5">
+                <Text className="text-[10px] font-medium text-[#A6A3BB] uppercase tracking-wider mb-0.5">
                   Created
                 </Text>
                 <Text className="text-sm font-medium text-[#68677D]">
@@ -137,7 +137,7 @@ export function FormSubmissionsList({
               </View>
               {Boolean(item.updated_at) && (
                 <View className="items-end">
-                  <Text className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mb-0.5">
+                  <Text className="text-[10px] font-medium text-[#A6A3BB] uppercase tracking-wider mb-0.5">
                     Updated
                   </Text>
                   <Text className="text-sm font-medium text-[#68677D]">

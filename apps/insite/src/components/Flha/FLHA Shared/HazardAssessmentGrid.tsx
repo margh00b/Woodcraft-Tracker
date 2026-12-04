@@ -54,7 +54,7 @@ export default function HazardAssessmentGrid({
   return (
     <View className="mb-5">
       <View className="mb-3 px-1">
-        <Text className="text-base font-bold text-[#302D4B]">
+        <Text className="text-base font-bold text-[#211A48]">
           Hazard assessments
         </Text>
         <Text className="mt-1 text-xs text-[#85849A]">
@@ -67,7 +67,7 @@ export default function HazardAssessmentGrid({
         return (
           <View
             key={category.key}
-            className="bg-white p-4 rounded-2xl border border-[#E9E8F1] mb-3"
+            className="bg-white p-4 rounded-2xl border border-[#E9E6F3] mb-3"
             style={{
               shadowColor: "#29234D",
               shadowOpacity: 0.045,
@@ -76,7 +76,7 @@ export default function HazardAssessmentGrid({
               elevation: 1,
             }}
           >
-            <Text className="text-sm font-bold text-[#302D4B] mb-3">
+            <Text className="text-sm font-bold text-[#211A48] mb-3">
               {category.label}
             </Text>
             <View className="flex-row gap-1.5 justify-between">

@@ -1,6 +1,8 @@
 export type PhotoInfo = {
   uri: string;
   mimeType: string;
+  offlineId?: string;
+  tag?: string;
 };
 
 export type ExistingPhoto = PhotoInfo & {

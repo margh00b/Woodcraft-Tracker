@@ -49,7 +49,7 @@ function getFileBadge(fileName: string) {
       return {
         label: "DOC",
         bg: "bg-blue-100",
-        text: "text-blue-700",
+        text: "text-[#5141A5]",
         border: "border-blue-200",
       };
     case "ZIP":
@@ -63,9 +63,9 @@ function getFileBadge(fileName: string) {
     default:
       return {
         label: ext.slice(0, 4),
-        bg: "bg-[#F1EEFF]",
+        bg: "bg-[#F5F2FF]",
         text: "text-[#5141A5]",
-        border: "border-[#E9E8F1]",
+        border: "border-[#E9E6F3]",
       };
   }
 }
@@ -90,7 +90,7 @@ export default function JobFiles({ selectedJob, category }: JobFilesProps) {
   };
 
   return (
-    <View className="relative mb-4 overflow-hidden rounded-xl border border-[#E9E8F1] shadow-sm">
+    <View className="relative mb-4 overflow-hidden rounded-xl border border-[#E9E6F3] shadow-sm">
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={() => setIsOpen(!isOpen)}
@@ -116,17 +116,17 @@ export default function JobFiles({ selectedJob, category }: JobFilesProps) {
           onPress={() => setIsOpen(false)}
         >
           <Pressable
-            className="w-full max-h-[380px] rounded-2xl bg-white p-4 shadow-xl border border-slate-100"
+            className="w-full max-h-[380px] rounded-2xl bg-white p-4 shadow-xl border border-[#F1EEFF]"
             onPress={(e) => e.stopPropagation()}
           >
-            <View className="flex-row items-center justify-between pb-3 mb-2 border-b border-slate-100">
-              <Text className="text-base font-bold text-[#17152D]">
+            <View className="flex-row items-center justify-between pb-3 mb-2 border-b border-[#F1EEFF]">
+              <Text className="text-base font-bold text-[#211A48]">
                 Job Attachments
               </Text>
 
               <TouchableOpacity
                 onPress={() => setIsOpen(false)}
-                className="rounded-full bg-[#F1EEFF] px-2 py-0.5"
+                className="rounded-full bg-[#F5F2FF] px-2 py-0.5"
               >
                 <Text className="text-xs font-bold text-[#85849A]">✕</Text>
               </TouchableOpacity>
@@ -134,7 +134,7 @@ export default function JobFiles({ selectedJob, category }: JobFilesProps) {
 
             {loading ? (
               <View className="py-8 items-center justify-center">
-                <ActivityIndicator size="small" color="#6654D9" />
+                <ActivityIndicator size="small" color="#5141A5" />
               </View>
             ) : error ? (
               <View className="py-6 items-center">
@@ -142,7 +142,7 @@ export default function JobFiles({ selectedJob, category }: JobFilesProps) {
               </View>
             ) : files.length === 0 ? (
               <View className="py-8 items-center justify-center">
-                <Text className="text-xs font-medium text-slate-400">
+                <Text className="text-xs font-medium text-[#A6A3BB]">
                   No attachments found for this job
                 </Text>
               </View>
@@ -159,7 +159,7 @@ export default function JobFiles({ selectedJob, category }: JobFilesProps) {
                   return (
                     <View
                       key={file.id}
-                      className="flex-row items-center justify-between py-2.5 px-2 rounded-lg border-b border-slate-50"
+                      className="flex-row items-center justify-between py-2.5 px-2 rounded-lg border-b border-[#F1F1F7]"
                     >
                       <TouchableOpacity
                         activeOpacity={0.6}
@@ -179,13 +179,13 @@ export default function JobFiles({ selectedJob, category }: JobFilesProps) {
                         <View className="flex-1 ml-2">
                           <Text
                             numberOfLines={1}
-                            className="text-sm font-medium text-[#302D4B]"
+                            className="text-sm font-medium text-[#211A48]"
                           >
                             {file.file_name || "Attachment"}
                           </Text>
 
                           {file.category && (
-                            <Text className="text-[10px] uppercase font-semibold text-slate-400">
+                            <Text className="text-[10px] uppercase font-semibold text-[#A6A3BB]">
                               Added By : {file.category}
                             </Text>
                           )}
@@ -196,7 +196,7 @@ export default function JobFiles({ selectedJob, category }: JobFilesProps) {
                         <TouchableOpacity
                           activeOpacity={0.7}
                           onPress={() => handleOpenFile(file)}
-                          className="rounded-md bg-[#F1EEFF] px-2 py-1.5"
+                          className="rounded-md bg-[#F5F2FF] px-2 py-1.5"
                         >
                           <Text className="text-[11px] font-semibold text-[#5141A5]">
                             View ↗

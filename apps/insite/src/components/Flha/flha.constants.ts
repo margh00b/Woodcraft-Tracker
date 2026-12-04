@@ -36,7 +36,7 @@ export const RATINGS: {
   {
     label: "Low",
     value: "low",
-    color: "border-blue-200 text-blue-700 bg-blue-50",
+    color: "border-blue-200 text-blue-700 bg-[#F5F2FF]",
     activeColor: "bg-blue-600 border-blue-600 text-white",
   },
   {
@@ -54,8 +54,8 @@ export const RATINGS: {
   {
     label: "N/A",
     value: "n/a",
-    color: "border-slate-200 text-slate-600 bg-slate-100",
-    activeColor: "bg-slate-700 border-slate-700 text-white",
+    color: "border-[#E9E6F3] text-[#68677D] bg-[#F1EEFF]",
+    activeColor: "bg-[#403285] border-slate-700 text-white",
   },
 ];
 

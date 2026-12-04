@@ -100,8 +100,9 @@ export function useFormDetails(
       setError(null);
 
       try {
-        const { data, error: queryError } = await supabase
-          .schema("insite")
+        const { data, error: queryError } = await (
+          supabase.schema("insite") as any
+        )
           .from(targetFormType)
           .select(
             targetFormType === "inspection_reports"
@@ -116,7 +117,15 @@ export function useFormDetails(
 
         if (requestId !== latestRequestId.current) return [];
 
-        const formattedResults: FormSubmissionMeta[] = (data || []).map(
+        const rows = (data ?? []) as Array<{
+          id: number;
+          job_id: number;
+          submitted_by: string | null;
+          created_at: string;
+          updated_at: string | null;
+          started_at?: string;
+        }>;
+        const formattedResults: FormSubmissionMeta[] = rows.map(
           (row) => ({
             id: row.id,
             job_id: row.job_id,

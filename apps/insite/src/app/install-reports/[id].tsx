@@ -8,7 +8,7 @@ export default function InstallReportEditScreen() {
 
   if (!id)
     return (
-      <View className="flex-1 bg-slate-50">
+      <View className="flex-1 bg-[#F8F7FC]">
         <Text>
           Something went wrong! Contact your Software Admin for assistance.
         </Text>

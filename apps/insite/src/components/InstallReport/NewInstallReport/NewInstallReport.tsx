@@ -39,12 +39,40 @@ import {
   type ChecklistState,
   type OpeningEntry,
   type PhotoInfo,
+  type AttachmentPayload,
 } from "@/types/installReport";
 import {
   getErrorMessage,
   validateMandatoryOpenings,
 } from "@/utils/installReports/photos";
 import { getWebAPIUrl } from "@/utils/api";
+import { useOfflineDraft } from "@/hooks/useOfflineDraft";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { enqueueOfflineSubmission } from "@/offline/submissions";
+import { createOfflineDraftId } from "@/offline/drafts";
+import { removeOfflinePhoto } from "@/offline/photos";
+
+interface InstallOfflineDraft {
+  checklist: ChecklistState;
+  notes: string;
+  openings: Array<Omit<OpeningEntry, "photos"> & { photoIds: string[] }>;
+  genericPhotoIds: string[];
+  submissionId: string;
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "";
+  return (
+    error instanceof TypeError ||
+    /failed to fetch|network|offline|connection|timed? ?out/i.test(message)
+  );
+}
 
 function showInstallReportAlert(title: string, message: string) {
   if (Platform.OS === "web") {
@@ -73,6 +101,25 @@ export default function NewInstallReport() {
       : undefined;
 
   const { selectedJob, isLoadingJob } = useJobHydration(validJobId);
+  const { isOnline } = useNetworkStatus();
+
+  const initialDraftRef = useRef<InstallOfflineDraft>({
+    checklist: INITIAL_CHECKLIST,
+    notes: "",
+    openings: DEFAULT_OPENINGS.map((opening) => ({
+      ...opening,
+      photoIds: [],
+    })),
+    genericPhotoIds: [],
+    submissionId: Crypto.randomUUID(),
+  });
+  const offlineDraft = useOfflineDraft<InstallOfflineDraft>({
+    userId: user?.id,
+    jobId: validJobId ?? selectedJob?.id,
+    formType: "install_reports",
+    initialValue: initialDraftRef.current,
+    enabled: !!user?.id,
+  });
 
   const [checklist, setChecklist] = useState<ChecklistState>(INITIAL_CHECKLIST);
   const [notes, setNotes] = useState("");
@@ -83,12 +130,136 @@ export default function NewInstallReport() {
     string | "generic" | null
   >(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { uploadPhotos, isUploading, uploadProgress } =
-    usePhotoUploadPipeline();
+  const {
+    uploadPhotos,
+    savePhotosOffline,
+    restoreOfflinePhotos,
+    isUploading,
+    uploadProgress,
+  } = usePhotoUploadPipeline();
 
   const scrollViewRef = useRef<ScrollView>(null);
+  const hasAppliedDraftRef = useRef(false);
+  const skipFirstDraftSyncRef = useRef(true);
   const recoveryStarted = useRef(false);
   const submissionIdRef = useRef<string | null>(null);
+  const uploadedAttachmentsRef = useRef<AttachmentPayload[] | null>(null);
+
+
+  useEffect(() => {
+    if (
+      !offlineDraft.isOfflineDraftEnabled ||
+      offlineDraft.isRestoring ||
+      hasAppliedDraftRef.current
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const restore = async () => {
+      try {
+        const photoIds = [
+          ...offlineDraft.draft.openings.flatMap((opening) => opening.photoIds),
+          ...offlineDraft.draft.genericPhotoIds,
+        ];
+        const restoredPhotos = await restoreOfflinePhotos(photoIds).catch((error) => {
+          if (!cancelled) {
+            Alert.alert(
+              "Photos need attention",
+              `Your report details were restored, but some saved photos are unavailable. Please add those photos again. ${getErrorMessage(error)}`,
+            );
+          }
+          return [];
+        });
+        if (cancelled) return;
+
+        const photoById = new Map(
+          restoredPhotos.map((photo) => [photo.offlineId, photo]),
+        );
+        setChecklist(offlineDraft.draft.checklist);
+        setNotes(offlineDraft.draft.notes);
+        setOpenings(
+          offlineDraft.draft.openings.map(({ photoIds: ids, ...opening }) => ({
+            ...opening,
+            photos: ids
+              .map((id) => photoById.get(id))
+              .filter((photo): photo is (typeof restoredPhotos)[number] => !!photo),
+          })),
+        );
+        setGenericPhotos(
+          offlineDraft.draft.genericPhotoIds
+            .map((id) => photoById.get(id))
+            .filter((photo): photo is (typeof restoredPhotos)[number] => !!photo),
+        );
+        hasAppliedDraftRef.current = true;
+        skipFirstDraftSyncRef.current = true;
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Unable to restore installation draft:", error);
+          hasAppliedDraftRef.current = true;
+          setChecklist(offlineDraft.draft.checklist);
+          setNotes(offlineDraft.draft.notes);
+          setOpenings(
+            offlineDraft.draft.openings.map(({ photoIds: _photoIds, ...opening }) => ({
+              ...opening,
+              photos: [],
+            })),
+          );
+          setGenericPhotos([]);
+          skipFirstDraftSyncRef.current = true;
+        }
+      }
+    };
+
+    void restore();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    offlineDraft.isOfflineDraftEnabled,
+    offlineDraft.isRestoring,
+    offlineDraft.draft,
+    restoreOfflinePhotos,
+  ]);
+
+  useEffect(() => {
+    if (
+      !offlineDraft.isOfflineDraftEnabled ||
+      offlineDraft.isRestoring ||
+      !hasAppliedDraftRef.current
+    ) {
+      return;
+    }
+
+    if (skipFirstDraftSyncRef.current) {
+      skipFirstDraftSyncRef.current = false;
+      return;
+    }
+
+    offlineDraft.setDraft({
+      checklist,
+      notes,
+      openings: openings.map(({ photos, ...opening }) => ({
+        ...opening,
+        photoIds: photos
+          .map((photo) => photo.offlineId)
+          .filter((id): id is string => !!id),
+      })),
+      genericPhotoIds: genericPhotos
+        .map((photo) => photo.offlineId)
+        .filter((id): id is string => !!id),
+      submissionId: offlineDraft.draft.submissionId,
+    });
+  }, [
+    checklist,
+    notes,
+    openings,
+    genericPhotos,
+    offlineDraft.isOfflineDraftEnabled,
+    offlineDraft.isRestoring,
+    offlineDraft.draft.submissionId,
+    offlineDraft.setDraft,
+  ]);
 
   useEffect(() => {
     if (recoveryStarted.current) return;
@@ -115,58 +286,140 @@ export default function NewInstallReport() {
     );
   };
 
-  const appendPhotos = useCallback(
-    (targetId: string, newPhotos: PhotoInfo[]) => {
-      if (targetId === "generic") {
-        setGenericPhotos((previous) => [...previous, ...newPhotos]);
-        return;
-      }
-
-      setOpenings((previous) =>
-        previous.map((opening) =>
-          opening.id === targetId
-            ? {
-                ...opening,
-                photos: [...opening.photos, ...newPhotos],
-              }
-            : opening,
-        ),
+  const removeLocalPhoto = (photo: PhotoInfo) => {
+    if (photo.offlineId) {
+      void removeOfflinePhoto(photo.offlineId).catch((error) =>
+        console.warn("Unable to remove saved installation photo:", error),
       );
+    }
+    if (Platform.OS === "web" && photo.uri.startsWith("blob:")) {
+      URL.revokeObjectURL(photo.uri);
+    }
+  };
+
+  const appendPhotos = useCallback(
+    async (targetId: string, newPhotos: PhotoInfo[]) => {
+      if (!selectedJob) return;
+
+      const opening = openings.find((item) => item.id === targetId);
+      const tag = targetId === "generic"
+        ? "General Installation"
+        : opening?.tag ?? "Installation";
+
+      try {
+        const saved = await savePhotosOffline(
+          selectedJob.id,
+          newPhotos.map((photo) => ({ ...photo, tag })),
+          {
+            category: "Installation",
+            defaultTag: tag,
+            filePrefix: "installation",
+            submissionId: offlineDraft.draft.submissionId,
+          },
+        );
+
+        if (targetId === "generic") {
+          const nextGenericPhotos = [...genericPhotos, ...saved.photos];
+          await offlineDraft.flushDraft({
+            checklist,
+            notes,
+            openings: openings.map(({ photos: openingPhotos, ...item }) => ({
+              ...item,
+              photoIds: openingPhotos
+                .map((photo) => photo.offlineId)
+                .filter((id): id is string => !!id),
+            })),
+            genericPhotoIds: nextGenericPhotos
+              .map((photo) => photo.offlineId)
+              .filter((id): id is string => !!id),
+            submissionId: offlineDraft.draft.submissionId,
+          });
+          setGenericPhotos(nextGenericPhotos);
+          return;
+        }
+
+        const nextOpenings = openings.map((item) =>
+          item.id === targetId
+            ? { ...item, photos: [...item.photos, ...saved.photos] }
+            : item,
+        );
+        await offlineDraft.flushDraft({
+          checklist,
+          notes,
+          openings: nextOpenings.map(({ photos: openingPhotos, ...item }) => ({
+            ...item,
+            photoIds: openingPhotos
+              .map((photo) => photo.offlineId)
+              .filter((id): id is string => !!id),
+          })),
+          genericPhotoIds: genericPhotos
+            .map((photo) => photo.offlineId)
+            .filter((id): id is string => !!id),
+          submissionId: offlineDraft.draft.submissionId,
+        });
+        setOpenings(nextOpenings);
+      } catch (error) {
+        showInstallReportAlert(
+          "Unable to save photos",
+          getErrorMessage(error),
+        );
+      }
     },
-    [],
+    [
+      selectedJob?.id,
+      openings,
+      genericPhotos,
+      checklist,
+      notes,
+      savePhotosOffline,
+      offlineDraft.draft.submissionId,
+      offlineDraft.flushDraft,
+    ],
   );
 
   const handleRemovePhoto = (targetId: string, photoIndex: number) => {
     if (targetId === "generic") {
+      const removed = genericPhotos[photoIndex];
+      if (removed) removeLocalPhoto(removed);
       setGenericPhotos((previous) =>
         previous.filter((_, index) => index !== photoIndex),
       );
       return;
     }
 
+    const opening = openings.find((item) => item.id === targetId);
+    const removed = opening?.photos[photoIndex];
+    if (removed) removeLocalPhoto(removed);
+
     setOpenings((previous) =>
-      previous.map((opening) =>
-        opening.id === targetId
+      previous.map((item) =>
+        item.id === targetId
           ? {
-              ...opening,
-              photos: opening.photos.filter((_, index) => index !== photoIndex),
+              ...item,
+              photos: item.photos.filter((_, index) => index !== photoIndex),
             }
-          : opening,
+          : item,
       ),
     );
   };
-  const toggleOpeningNotApplicable = useCallback((id: string) => {
+  const toggleOpeningNotApplicable = (id: string) => {
+    const opening = openings.find((item) => item.id === id);
+    const turningOn = opening ? !opening.isNotApplicable : false;
+
+    if (turningOn) opening?.photos.forEach(removeLocalPhoto);
+
     setOpenings((previous) =>
-      previous.map((opening) =>
-        opening.id === id
+      previous.map((item) =>
+        item.id === id
           ? {
-              ...opening,
-              isNotApplicable: !opening.isNotApplicable,
+              ...item,
+              isNotApplicable: !item.isNotApplicable,
+              photos: turningOn ? [] : item.photos,
             }
-          : opening,
+          : item,
       ),
     );
-  }, []);
+  };
   const addCustomOpening = (label: string) => {
     setOpenings((previous) => [
       ...previous,
@@ -185,10 +438,12 @@ export default function NewInstallReport() {
   };
 
   const removeCustomOpening = (id: string) => {
-    const removeOpening = () =>
+    const removeOpening = () => {
+      openings.find((opening) => opening.id === id)?.photos.forEach(removeLocalPhoto);
       setOpenings((previous) =>
         previous.filter((opening) => opening.id !== id),
       );
+    };
 
     if (Platform.OS === "web") {
       if (
@@ -207,15 +462,18 @@ export default function NewInstallReport() {
   };
 
   const handleSubmit = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || offlineDraft.isRestoring) return;
 
     if (!selectedJob) {
       showInstallReportAlert("Error", "Please select a valid job on the dashboard.");
       return;
     }
+    if (!user?.id) {
+      showInstallReportAlert("Sign in required", "Sign in before submitting this report.");
+      return;
+    }
 
     const invalidOpenings = validateMandatoryOpenings(openings);
-
     if (invalidOpenings.length > 0) {
       showInstallReportAlert(
         "Missing Information",
@@ -228,10 +486,7 @@ export default function NewInstallReport() {
       ...openings
         .filter((opening) => !opening.isNotApplicable)
         .flatMap((opening) =>
-          opening.photos.map((photo) => ({
-            ...photo,
-            tag: opening.tag,
-          })),
+          opening.photos.map((photo) => ({ ...photo, tag: opening.tag })),
         ),
       ...genericPhotos.map((photo) => ({
         ...photo,
@@ -239,54 +494,108 @@ export default function NewInstallReport() {
       })),
     ];
 
-    const submissionId = submissionIdRef.current ?? Crypto.randomUUID();
+    const measurements = openings.reduce<Record<string, string>>(
+      (result, opening) => {
+        if (!opening.isNotApplicable) {
+          result[opening.tag] = opening.measurement.trim();
+        }
+        return result;
+      },
+      {},
+    );
+    const notApplicableOpenings = openings
+      .filter((opening) => opening.isNotApplicable)
+      .map((opening) => opening.tag);
+    const details = {
+      ...checklist,
+      notes: notes.trim() || null,
+      measurements,
+      notApplicableOpenings,
+    };
 
+    const submissionId =
+      offlineDraft.draft.submissionId ||
+      submissionIdRef.current ||
+      Crypto.randomUUID();
     submissionIdRef.current = submissionId;
 
-    let rpcStarted = false;
+    const photoIds = rawTasks
+      .map((photo) => photo.offlineId)
+      .filter((id): id is string => !!id);
+    const draftSnapshot: InstallOfflineDraft = {
+      checklist,
+      notes,
+      openings: openings.map(({ photos, ...opening }) => ({
+        ...opening,
+        photoIds: photos
+          .map((photo) => photo.offlineId)
+          .filter((id): id is string => !!id),
+      })),
+      genericPhotoIds: genericPhotos
+        .map((photo) => photo.offlineId)
+        .filter((id): id is string => !!id),
+      submissionId,
+    };
 
+    const saveForLater = async () => {
+      await offlineDraft.flushDraft(draftSnapshot);
+      await enqueueOfflineSubmission({
+        id: submissionId,
+        userId: user.id,
+        jobId: selectedJob.id,
+        formType: "install_reports",
+        payload: {
+          details,
+          submittedBy: username,
+          jobNumber: selectedJob.job_number,
+        },
+        photoIds,
+        draftId: createOfflineDraftId(user.id, selectedJob.id, "install_reports"),
+        status: "pending",
+        attempts: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      showInstallReportAlert(
+        "Saved on this device",
+        "Your installation report and photos are queued. They will be submitted when your connection returns.",
+      );
+      router.back();
+    };
+
+    let rpcStarted = false;
     setIsSubmitting(true);
 
     try {
-      const { attachments } = await uploadPhotos(
-        selectedJob.id,
-        "Installation",
-        rawTasks,
-        {
-          category: "Installation",
-          defaultTag: "Installation",
-          filePrefix: "installation",
-          submissionId,
-          concurrency: 3,
-        },
-      );
+      if (!isOnline) {
+        await saveForLater();
+        return;
+      }
 
-      const measurements = openings.reduce<Record<string, string>>(
-        (result, opening) => {
-          if (!opening.isNotApplicable) {
-            result[opening.tag] = opening.measurement.trim();
-          }
-
-          return result;
-        },
-        {},
-      );
-      const notApplicableOpenings = openings
-        .filter((opening) => opening.isNotApplicable)
-        .map((opening) => opening.tag);
+      let attachments = uploadedAttachmentsRef.current;
+      if (!attachments) {
+        const upload = await uploadPhotos(
+          selectedJob.id,
+          "Installation",
+          rawTasks,
+          {
+            category: "Installation",
+            defaultTag: "Installation",
+            filePrefix: "installation",
+            submissionId,
+            concurrency: 3,
+          },
+        );
+        attachments = upload.attachments;
+        uploadedAttachmentsRef.current = attachments;
+      }
 
       rpcStarted = true;
-
       const { data: reportId, error: rpcError } = await supabase
         .schema("insite")
         .rpc("submit_install_report", {
           p_job_id: selectedJob.id,
-          p_details: {
-            ...checklist,
-            notes: notes.trim() || null,
-            measurements,
-            notApplicableOpenings,
-          },
+          p_details: details,
           p_submitted_by: username,
           p_idempotency_key: submissionId,
           p_attachments: attachments,
@@ -294,59 +603,47 @@ export default function NewInstallReport() {
 
       if (rpcError) {
         await setPendingSubmissionStatus(submissionId, "unknown");
-
-        throw new Error(
-          `The server did not confirm the report result. Your uploaded photos have been retained for safety. Retry by checking the report status first. Details: ${rpcError.message}`,
-        );
+        throw rpcError;
       }
-
       if (reportId == null) {
         await setPendingSubmissionStatus(submissionId, "unknown");
-        throw new Error(
-          "The server returned no report ID. Uploaded photos were retained for safety.",
-        );
+        throw new Error("The server returned no installation report ID.");
       }
 
       try {
-        const apiUrl = getWebAPIUrl();
-
-        const requestHeaders = new Headers();
-        requestHeaders.append("Content-Type", "application/json");
-
         const {
           data: { session },
         } = await supabase.auth.getSession();
 
-        if (!session?.access_token) {
-          throw new Error("No valid session found for email trigger.");
+        if (session?.access_token) {
+          void fetch(`${getWebAPIUrl()}/api/emails/installReport`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({
+              reportId: String(reportId),
+              jobId: String(selectedJob.id),
+              jobNumber: String(selectedJob.job_number),
+            }),
+          }).catch((emailError) =>
+            console.warn("Background installation email failed:", emailError),
+          );
         }
-        requestHeaders.append(
-          "Authorization",
-          `Bearer ${session.access_token}`,
-        );
-
-        fetch(`${apiUrl}/api/emails/installReport`, {
-          method: "POST",
-          headers: requestHeaders,
-          body: JSON.stringify({
-            reportId: String(reportId),
-            jobId: String(selectedJob.id),
-            jobNumber: String(selectedJob.job_number),
-          }),
-        })
-          .then((res) => res.json())
-          .then((data) => console.log("Email trigger response:", data))
-          .catch((err) => {
-            console.warn("Background email trigger failed:", err);
-          });
       } catch (emailError) {
-        console.warn("Could not construct email request:", emailError);
+        console.warn("Could not construct installation email request:", emailError);
       }
-      // -------------------------------
 
-      await clearPendingSubmission(submissionId);
-
+      await clearPendingSubmission(submissionId).catch((cleanupError) =>
+        console.warn("Installation report saved, but upload recovery cleanup failed:", cleanupError),
+      );
+      for (const photo of [...genericPhotos, ...openings.flatMap((opening) => opening.photos)]) {
+        removeLocalPhoto(photo);
+      }
+      await offlineDraft.discardDraft();
       submissionIdRef.current = null;
+      uploadedAttachmentsRef.current = null;
       invalidateFormDetailsCache(selectedJob.id, "install_reports");
 
       showSuccessAndGoBack(
@@ -354,51 +651,57 @@ export default function NewInstallReport() {
         `Installation report #${reportId} was saved with ${rawTasks.length} photo(s).`,
       );
     } catch (error) {
-      const message = getErrorMessage(error);
-
       if (!rpcStarted) {
         try {
-          const cleaned = await cleanupKnownUncommittedSubmission(
-            supabase,
-            submissionId,
-          );
-
-          if (!cleaned) {
-            showInstallReportAlert(
-              "Submission Failed",
-              `${message}\n\nSome uploaded files could not be cleaned up. Recovery information has been retained.`,
-            );
-            return;
-          }
+          await cleanupKnownUncommittedSubmission(supabase, submissionId);
         } catch (cleanupError) {
-          showInstallReportAlert(
-            "Submission Failed",
-            `${message}\n\nCleanup could not be verified: ${getErrorMessage(cleanupError)}. Recovery information has been retained.`,
-          );
+          console.warn("Installation upload cleanup could not be verified:", cleanupError);
+        }
+      } else {
+        await setPendingSubmissionStatus(submissionId, "unknown").catch(
+          (recoveryError) =>
+            console.warn("Installation upload recovery status could not be updated:", recoveryError),
+        );
+      }
+
+      if (isNetworkFailure(error)) {
+        try {
+          await saveForLater();
           return;
+        } catch (queueError) {
+          console.warn("Unable to queue installation report:", queueError);
         }
       }
 
-      showInstallReportAlert("Submission Failed", message);
+      showInstallReportAlert("Submission Failed", getErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (isLoadingJob) return <View className="flex-1 items-center justify-center bg-[#F1F1F7]"><ActivityIndicator size="large" color="#6654D9" /><Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text></View>;
+  const isBusy = isSubmitting || isUploading || offlineDraft.isRestoring;
+
+  if (isLoadingJob) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#F8F7FC]">
+        <ActivityIndicator size="large" color="#5141A5" />
+        <Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text>
+      </View>
+    );
+  }
 
   return (
-    <View className="flex-1 bg-[#F1F1F7]">
-      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
+    <View className="flex-1 bg-[#F8F7FC]">
+      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E6F3]">
         <Pressable
-          className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
+          className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E6F3]"
           onPress={() => router.back()}
-          disabled={isSubmitting}
+          disabled={isBusy}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
         </Pressable>
 
-        <Text className="text-lg font-bold text-[#17152D]">
+        <Text className="text-lg font-bold text-[#211A48]">
           New Install Report
         </Text>
 
@@ -406,6 +709,29 @@ export default function NewInstallReport() {
       </View>
 
       <KeyboardAwareContainer ref={scrollViewRef} enabled={!customModalVisible}>
+        <View className="mb-4 flex-row items-center justify-between rounded-xl border border-[#E9E6F3] bg-white px-4 py-3">
+          <View className="flex-1 flex-row items-center gap-2">
+            <View className={`h-2 w-2 rounded-full ${
+              offlineDraft.saveState === "error"
+                ? "bg-rose-500"
+                : offlineDraft.saveState === "saving"
+                  ? "bg-[#927AF2]"
+                  : "bg-emerald-500"
+            }`} />
+            <Text className="text-xs font-semibold text-[#49475F]">
+              {offlineDraft.isRestoring
+                ? "Restoring your draft..."
+                : offlineDraft.saveState === "error"
+                  ? "Draft could not be saved"
+                  : offlineDraft.saveState === "saving"
+                    ? "Saving on this device..."
+                    : "Draft autosave is ready"}
+            </Text>
+          </View>
+          <Text className="ml-2 text-[10px] font-bold uppercase tracking-wide text-[#85849A]">
+            {isOnline ? "Online" : "Offline"}
+          </Text>
+        </View>
         {!selectedJob ? (
           <View className="bg-amber-50 border border-amber-200 p-4 rounded-xl mb-5 shadow-sm">
             <Text className="text-sm font-bold text-amber-800 mb-1">
@@ -462,7 +788,7 @@ export default function NewInstallReport() {
                       ? undefined
                       : () => removeCustomOpening(opening.id)
                   }
-                  disabled={isSubmitting}
+                  disabled={isBusy}
                   isNotApplicable={opening.isNotApplicable}
                   onToggleNotApplicable={() =>
                     toggleOpeningNotApplicable(opening.id)
@@ -472,16 +798,16 @@ export default function NewInstallReport() {
 
               <Pressable
                 onPress={() => setCustomModalVisible(true)}
-                disabled={isSubmitting}
-                className="bg-indigo-50 border border-indigo-200 p-3 rounded-lg items-center mb-6"
+                disabled={isBusy}
+                className="bg-[#F5F2FF] border border-[#D5C9FF] p-3 rounded-lg items-center mb-6"
               >
-                <Text className="text-indigo-700 font-bold text-sm">
+                <Text className="text-[#5141A5] font-bold text-sm">
                   + Add Opening / Area
                 </Text>
               </Pressable>
             </View>
 
-            <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
+            <View className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-5 shadow-sm">
               <Text className="text-md font-semibold text-[#85849A] uppercase mb-3">
                 Installation Photos
               </Text>
@@ -495,7 +821,7 @@ export default function NewInstallReport() {
                 photos={genericPhotos}
                 onAdd={() => setPhotoPickerTarget("generic")}
                 onRemove={(index) => handleRemovePhoto("generic", index)}
-                disabled={isSubmitting}
+                disabled={isBusy}
               />
             </View>
 
@@ -508,23 +834,27 @@ export default function NewInstallReport() {
 
             <Pressable
               className={`p-4 rounded-xl items-center mb-6 ${
-                !isSubmitting
-                  ? "bg-[#5141A5] active:bg-slate-800"
-                  : "bg-slate-300"
+                !isBusy
+                  ? "bg-[#5141A5] active:bg-[#403285]"
+                  : "bg-[#A6A0D4]"
               }`}
-              disabled={isSubmitting}
+              disabled={isBusy}
               onPress={() => void handleSubmit()}
             >
-              {isSubmitting ? (
+              {isBusy ? (
                 <View className="flex-row items-center gap-2">
                   <ActivityIndicator color="#ffffff" size="small" />
                   <Text className="text-white font-semibold">
-                    Submitting...
+                    {isUploading
+                      ? `Processing photos (${uploadProgress.current}/${uploadProgress.total})...`
+                      : offlineDraft.isRestoring
+                        ? "Restoring draft..."
+                        : "Saving report..."}
                   </Text>
                 </View>
               ) : (
                 <Text className="text-white font-bold text-lg">
-                  Submit Final Report
+                  {isOnline ? "Submit Final Report" : "Save for Later"}
                 </Text>
               )}
             </Pressable>

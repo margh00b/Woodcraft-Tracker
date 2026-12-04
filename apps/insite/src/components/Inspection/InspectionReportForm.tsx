@@ -31,6 +31,11 @@ import { invalidateFormDetailsCache } from "@/hooks/useFormDetails";
 import type { PhotoInfo } from "@/types/installReport";
 import type { AttachmentPayload } from "@/types/markout";
 import { getErrorMessage } from "@/utils/installReports/photos";
+import { useOfflineDraft } from "@/hooks/useOfflineDraft";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { enqueueOfflineSubmission } from "@/offline/submissions";
+import { createOfflineDraftId } from "@/offline/drafts";
+import { setPendingSubmissionStatus } from "@/utils/submissionRecovery";
 
 type InspectionArea = {
   id: string;
@@ -44,7 +49,16 @@ type InspectionPhoto = PhotoInfo & {
   id?: number;
   isNew: boolean;
   storagePath?: string;
+  offlineId?: string;
+  tag?: string;
 };
+
+interface InspectionOfflineDraft {
+  areas: Array<Omit<InspectionArea, "photos"> & { photoIds: string[] }>;
+  generalPhotoIds: string[];
+  startedAt: string;
+  submissionId: string;
+}
 
 type AttachmentRow = {
   id: number;
@@ -77,6 +91,20 @@ const DEFAULT_AREAS: Omit<InspectionArea, "photos">[] = [
 
 const GENERAL_TAG = "General Inspection";
 
+function isNetworkFailure(error: unknown): boolean {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "";
+  return (
+    error instanceof TypeError ||
+    /failed to fetch|network|offline|connection|timed? ?out/i.test(message)
+  );
+}
+
 function formatTimestamp(value: string) {
   return new Date(value).toLocaleString(undefined, {
     month: "short",
@@ -95,6 +123,7 @@ export default function InspectionReportForm() {
   const isEditing = Number.isFinite(reportId) && !!reportId && reportId > 0;
   const parsedJobId = params.jobId ? Number(params.jobId) : undefined;
   const { supabase, user } = useSupabase();
+  const { isOnline } = useNetworkStatus();
   const { selectedJob: contextSelectedJob } = useJob();
   const username =
     user?.user_metadata?.username ||
@@ -116,7 +145,7 @@ export default function InspectionReportForm() {
     current: 0,
     total: 0,
   });
-  const [startedAt] = useState(() => new Date().toISOString());
+  const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
   const [originalStartedAt, setOriginalStartedAt] = useState<string | null>(
     null,
   );
@@ -128,11 +157,149 @@ export default function InspectionReportForm() {
   const submissionIdRef = useRef<string | null>(null);
   const uploadedAttachmentsRef = useRef<AttachmentPayload[] | null>(null);
   const scrollRef = useRef<ScrollView>(null);
-  const { uploadPhotos, commitSuccess } = usePhotoUploadPipeline();
+  const {
+    uploadPhotos,
+    savePhotosOffline,
+    restoreOfflinePhotos,
+    removeSavedOfflinePhoto,
+    commitSuccess,
+  } = usePhotoUploadPipeline();
 
   const jobId = isEditing ? (reportJobId ?? parsedJobId) : parsedJobId;
+  const initialDraftRef = useRef<InspectionOfflineDraft>({
+    areas: DEFAULT_AREAS.map((area) => ({ ...area, photoIds: [] })),
+    generalPhotoIds: [],
+    startedAt,
+    submissionId: Crypto.randomUUID(),
+  });
+  const offlineDraft = useOfflineDraft<InspectionOfflineDraft>({
+    userId: user?.id,
+    jobId,
+    formType: "inspection_reports",
+    initialValue: initialDraftRef.current,
+    enabled: !isEditing && !!user?.id,
+  });
+  const hasAppliedDraftRef = useRef(false);
+  const skipFirstDraftSyncRef = useRef(true);
   const { selectedJob: hydratedJob, isLoadingJob } = useJobHydration(jobId);
   const activeJob = hydratedJob?.id === jobId ? hydratedJob : (contextSelectedJob?.id === jobId ? contextSelectedJob : null);
+
+
+  useEffect(() => {
+    if (
+      isEditing ||
+      !offlineDraft.isOfflineDraftEnabled ||
+      offlineDraft.isRestoring ||
+      hasAppliedDraftRef.current
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const restore = async () => {
+      const photoIds = [
+        ...offlineDraft.draft.areas.flatMap((area) => area.photoIds),
+        ...offlineDraft.draft.generalPhotoIds,
+      ];
+      const restoredPhotos = await restoreOfflinePhotos(photoIds).catch((error) => {
+        if (!cancelled) {
+          Alert.alert(
+            "Photos need attention",
+            `Your inspection details were restored, but some saved photos are unavailable. Please add those photos again. ${getErrorMessage(error)}`,
+          );
+        }
+        return [];
+      });
+      if (cancelled) return;
+
+      const photoById = new Map(
+        restoredPhotos.map((photo) => [photo.offlineId, photo]),
+      );
+      setAreas(
+        offlineDraft.draft.areas.map(({ photoIds: ids, ...area }) => ({
+          ...area,
+          photos: ids
+            .map((id) => photoById.get(id))
+            .filter((photo): photo is (typeof restoredPhotos)[number] => !!photo)
+            .map((photo) => ({ ...photo, isNew: true })),
+        })),
+      );
+      setGeneralPhotos(
+        offlineDraft.draft.generalPhotoIds
+          .map((id) => photoById.get(id))
+          .filter((photo): photo is (typeof restoredPhotos)[number] => !!photo)
+          .map((photo) => ({ ...photo, isNew: true })),
+      );
+      setStartedAt(offlineDraft.draft.startedAt);
+      hasAppliedDraftRef.current = true;
+      skipFirstDraftSyncRef.current = true;
+    };
+
+    void restore().catch((error) => {
+      if (!cancelled) {
+        console.error("Unable to restore inspection draft:", error);
+        setStartedAt(offlineDraft.draft.startedAt);
+        setAreas(
+          offlineDraft.draft.areas.map(({ photoIds: _photoIds, ...area }) => ({
+            ...area,
+            photos: [],
+          })),
+        );
+        setGeneralPhotos([]);
+        hasAppliedDraftRef.current = true;
+        skipFirstDraftSyncRef.current = true;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isEditing,
+    offlineDraft.isOfflineDraftEnabled,
+    offlineDraft.isRestoring,
+    offlineDraft.draft,
+    restoreOfflinePhotos,
+  ]);
+
+  useEffect(() => {
+    if (
+      isEditing ||
+      !offlineDraft.isOfflineDraftEnabled ||
+      offlineDraft.isRestoring ||
+      !hasAppliedDraftRef.current
+    ) {
+      return;
+    }
+
+    if (skipFirstDraftSyncRef.current) {
+      skipFirstDraftSyncRef.current = false;
+      return;
+    }
+
+    offlineDraft.setDraft({
+      areas: areas.map(({ photos, ...area }) => ({
+        ...area,
+        photoIds: photos
+          .map((photo) => photo.offlineId)
+          .filter((id): id is string => !!id),
+      })),
+      generalPhotoIds: generalPhotos
+        .map((photo) => photo.offlineId)
+        .filter((id): id is string => !!id),
+      startedAt,
+      submissionId: offlineDraft.draft.submissionId,
+    });
+  }, [
+    isEditing,
+    areas,
+    generalPhotos,
+    startedAt,
+    offlineDraft.isOfflineDraftEnabled,
+    offlineDraft.isRestoring,
+    offlineDraft.draft.submissionId,
+    offlineDraft.setDraft,
+  ]);
 
   useEffect(() => {
     if (!isEditing || !reportId) return;
@@ -225,20 +392,97 @@ export default function InspectionReportForm() {
     };
   }, [isEditing, reportId, supabase]);
 
-  const appendPhotos = useCallback((target: string, photos: PhotoInfo[]) => {
-    const additions = photos.map((photo) => ({ ...photo, isNew: true }));
-    if (target === "generic") {
-      setGeneralPhotos((current) => [...current, ...additions]);
-      return;
-    }
-    setAreas((current) =>
-      current.map((area) =>
-        area.id === target
-          ? { ...area, photos: [...area.photos, ...additions] }
-          : area,
-      ),
-    );
-  }, []);
+  const appendPhotos = useCallback(
+    async (target: string, photos: PhotoInfo[]) => {
+      if (isEditing) {
+        const additions = photos.map((photo) => ({ ...photo, isNew: true }));
+        if (target === "generic") {
+          setGeneralPhotos((current) => [...current, ...additions]);
+          return;
+        }
+        setAreas((current) =>
+          current.map((area) =>
+            area.id === target
+              ? { ...area, photos: [...area.photos, ...additions] }
+              : area,
+          ),
+        );
+        return;
+      }
+
+      if (!jobId) return;
+      const area = areas.find((item) => item.id === target);
+      const tag = target === "generic" ? GENERAL_TAG : area?.name ?? "Inspection";
+
+      try {
+        const saved = await savePhotosOffline(
+          jobId,
+          photos.map((photo) => ({ ...photo, tag })),
+          {
+            category: "Inspection",
+            defaultTag: tag,
+            filePrefix: "inspection",
+            submissionId: offlineDraft.draft.submissionId,
+          },
+        );
+        const additions = saved.photos.map((photo) => ({
+          ...photo,
+          isNew: true,
+        }));
+
+        if (target === "generic") {
+          const nextGeneralPhotos = [...generalPhotos, ...additions];
+          await offlineDraft.flushDraft({
+            areas: areas.map(({ photos: areaPhotos, ...item }) => ({
+              ...item,
+              photoIds: areaPhotos
+                .map((photo) => photo.offlineId)
+                .filter((id): id is string => !!id),
+            })),
+            generalPhotoIds: nextGeneralPhotos
+              .map((photo) => photo.offlineId)
+              .filter((id): id is string => !!id),
+            startedAt,
+            submissionId: offlineDraft.draft.submissionId,
+          });
+          setGeneralPhotos(nextGeneralPhotos);
+          return;
+        }
+
+        const nextAreas = areas.map((item) =>
+          item.id === target
+            ? { ...item, photos: [...item.photos, ...additions] }
+            : item,
+        );
+        await offlineDraft.flushDraft({
+          areas: nextAreas.map(({ photos: areaPhotos, ...item }) => ({
+            ...item,
+            photoIds: areaPhotos
+              .map((photo) => photo.offlineId)
+              .filter((id): id is string => !!id),
+          })),
+          generalPhotoIds: generalPhotos
+            .map((photo) => photo.offlineId)
+            .filter((id): id is string => !!id),
+          startedAt,
+          submissionId: offlineDraft.draft.submissionId,
+        });
+        setAreas(nextAreas);
+      } catch (error) {
+        Alert.alert("Unable to save photos", getErrorMessage(error));
+      }
+    },
+    [
+      isEditing,
+      jobId,
+      areas,
+      generalPhotos,
+      startedAt,
+      savePhotosOffline,
+      offlineDraft.draft.submissionId,
+      offlineDraft.flushDraft,
+    ],
+  );
 
   const removePhoto = useCallback(
     (target: string, index: number) => {
@@ -247,10 +491,18 @@ export default function InspectionReportForm() {
           ? generalPhotos
           : (areas.find((area) => area.id === target)?.photos ?? []);
       const photo = list[index];
+
+      if (photo?.isNew && photo.offlineId) {
+        void removeSavedOfflinePhoto(photo as any).catch((error) =>
+          console.warn("Unable to remove saved inspection photo:", error),
+        );
+      }
+
       if (photo && !photo.isNew && photo.id && photo.storagePath) {
         setDeletedAttachmentIds((current) => [...current, photo.id!]);
         setDeletedStoragePaths((current) => [...current, photo.storagePath!]);
       }
+
       if (target === "generic") {
         setGeneralPhotos((current) =>
           current.filter((_, photoIndex) => photoIndex !== index),
@@ -270,7 +522,7 @@ export default function InspectionReportForm() {
         );
       }
     },
-    [areas, generalPhotos],
+    [areas, generalPhotos, removeSavedOfflinePhoto],
   );
 
   const updateArea = useCallback(
@@ -281,6 +533,31 @@ export default function InspectionReportForm() {
     },
     [],
   );
+
+  const toggleAreaNotApplicable = (areaId: string, value: boolean) => {
+    const area = areas.find((item) => item.id === areaId);
+    if (value && !isEditing) {
+      area?.photos.forEach((photo) => {
+        if (photo.offlineId) {
+          void removeSavedOfflinePhoto(photo as any).catch((error) =>
+            console.warn("Unable to remove inspection photos for N/A area:", error),
+          );
+        }
+      });
+    }
+
+    setAreas((current) =>
+      current.map((item) =>
+        item.id === areaId
+          ? {
+              ...item,
+              is_na: value,
+              photos: value && !isEditing ? [] : item.photos,
+            }
+          : item,
+      ),
+    );
+  };
 
   const addArea = () => {
     const name = newAreaName.trim();
@@ -309,6 +586,11 @@ export default function InspectionReportForm() {
           onPress: () => {
             const area = areas.find((item) => item.id === areaId);
             area?.photos.forEach((photo) => {
+              if (photo.isNew && photo.offlineId) {
+                void removeSavedOfflinePhoto(photo as any).catch((error) =>
+                  console.warn("Unable to remove saved inspection photo:", error),
+                );
+              }
               if (!photo.isNew && photo.id && photo.storagePath) {
                 setDeletedAttachmentIds((current) => [...current, photo.id!]);
                 setDeletedStoragePaths((current) => [
@@ -325,7 +607,7 @@ export default function InspectionReportForm() {
   };
 
   const handleSubmit = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || offlineDraft.isRestoring) return;
     if (!jobId || (!activeJob && !isEditing)) {
       Alert.alert(
         "No Job Selected",
@@ -338,6 +620,17 @@ export default function InspectionReportForm() {
         "Inspection Areas Required",
         "Add at least one inspection area.",
       );
+      return;
+    }
+    if (isEditing && !isOnline) {
+      Alert.alert(
+        "Connection required",
+        "Existing inspection reports can be edited only while connected. Your current changes will remain on this screen.",
+      );
+      return;
+    }
+    if (!user?.id) {
+      Alert.alert("Sign in required", "Sign in before submitting this inspection.");
       return;
     }
 
@@ -353,12 +646,80 @@ export default function InspectionReportForm() {
         .filter((photo) => photo.isNew)
         .map((photo) => ({ ...photo, tag: GENERAL_TAG })),
     ];
+    const details = {
+      areas: areas.map(({ id, name, notes, is_na }) => ({
+        id,
+        name,
+        notes: is_na ? "" : notes.trim(),
+        is_na,
+      })),
+    };
+
+    const submissionId = isEditing
+      ? submissionIdRef.current
+      : offlineDraft.draft.submissionId || Crypto.randomUUID();
+    if (submissionId) submissionIdRef.current = submissionId;
+
+    const photoIds = newPhotos
+      .map((photo) => photo.offlineId)
+      .filter((id): id is string => !!id);
+    const draftSnapshot: InspectionOfflineDraft = {
+      areas: areas.map(({ photos, ...area }) => ({
+        ...area,
+        photoIds: photos
+          .map((photo) => photo.offlineId)
+          .filter((id): id is string => !!id),
+      })),
+      generalPhotoIds: generalPhotos
+        .map((photo) => photo.offlineId)
+        .filter((id): id is string => !!id),
+      startedAt,
+      submissionId: submissionId ?? Crypto.randomUUID(),
+    };
+
+    const saveForLater = async () => {
+      if (!submissionId) {
+        throw new Error("The inspection submission ID could not be created.");
+      }
+      await offlineDraft.flushDraft(draftSnapshot);
+      await enqueueOfflineSubmission({
+        id: submissionId,
+        userId: user.id,
+        jobId,
+        formType: "inspection_reports",
+        payload: {
+          details,
+          submittedBy: username,
+          startedAt,
+        },
+        photoIds,
+        draftId: createOfflineDraftId(
+          user.id,
+          jobId,
+          "inspection_reports",
+        ),
+        status: "pending",
+        attempts: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      Alert.alert(
+        "Saved on this device",
+        "Your inspection report and photos are queued. They will be submitted when your connection returns.",
+        [{ text: "OK", onPress: () => router.back() }],
+      );
+    };
 
     setIsSubmitting(true);
-    try {
-      let attachments: AttachmentPayload[] = [];
-      let submissionId: string | null = submissionIdRef.current;
+    let rpcStarted = false;
 
+    try {
+      if (!isEditing && !isOnline) {
+        await saveForLater();
+        return;
+      }
+
+      let attachments: AttachmentPayload[] = [];
       if (newPhotos.length > 0 || !isEditing) {
         if (uploadedAttachmentsRef.current) {
           attachments = uploadedAttachmentsRef.current;
@@ -367,24 +728,14 @@ export default function InspectionReportForm() {
             category: "Inspection",
             defaultTag: "Inspection",
             filePrefix: "inspection",
-            submissionId: submissionIdRef.current ?? undefined,
+            submissionId: submissionId ?? undefined,
             concurrency: 3,
           });
-          submissionId = upload.submissionId;
           submissionIdRef.current = upload.submissionId;
           uploadedAttachmentsRef.current = upload.attachments;
           attachments = upload.attachments;
         }
       }
-
-      const details = {
-        areas: areas.map(({ id, name, notes, is_na }) => ({
-          id,
-          name,
-          notes: is_na ? "" : notes.trim(),
-          is_na,
-        })),
-      };
 
       if (isEditing && reportId) {
         if (attachments.length > 0) {
@@ -404,6 +755,7 @@ export default function InspectionReportForm() {
             (attachment) => !linkedPaths.has(attachment.file_path),
           );
         }
+
         const newAttachments = attachments.map((attachment) => ({
           ...attachment,
           uploaded_by: username,
@@ -435,27 +787,59 @@ export default function InspectionReportForm() {
         if (jobId) invalidateFormDetailsCache(jobId, "inspection_reports");
         showSuccessAndGoBack(router, `Inspection report #${reportId} was updated.`);
       } else {
-        const idempotencyKey = submissionId ?? Crypto.randomUUID();
+        rpcStarted = true;
         const { data, error } = await supabase
           .schema("insite")
           .rpc("submit_inspection_report", {
             p_job_id: jobId,
             p_details: details,
             p_submitted_by: username,
-            p_idempotency_key: idempotencyKey,
+            p_idempotency_key: submissionId!,
             p_started_at: startedAt,
             p_attachments: attachments,
           });
-        if (error) throw error;
-        if (data == null)
+        if (error) {
+          await setPendingSubmissionStatus(submissionId!, "unknown");
+          throw error;
+        }
+        if (data == null) {
+          await setPendingSubmissionStatus(submissionId!, "unknown");
           throw new Error("The server did not return an inspection report ID.");
+        }
+
         if (submissionId) await commitSuccess(submissionId);
+        for (const photo of newPhotos) {
+          if (photo.offlineId) {
+            await removeSavedOfflinePhoto(photo as any).catch((cleanupError) =>
+              console.warn("Inspection report saved, but a local photo could not be removed:", cleanupError),
+            );
+          }
+        }
+        await offlineDraft.discardDraft();
         submissionIdRef.current = null;
         uploadedAttachmentsRef.current = null;
         invalidateFormDetailsCache(jobId, "inspection_reports");
         showSuccessAndGoBack(router, `Inspection report #${data} was submitted.`);
       }
     } catch (error) {
+      if (!isEditing && submissionId) {
+        if (rpcStarted) {
+          await setPendingSubmissionStatus(submissionId, "unknown").catch(
+            (recoveryError) =>
+              console.warn("Inspection upload recovery status could not be updated:", recoveryError),
+          );
+        }
+
+        if (isNetworkFailure(error)) {
+          try {
+            await saveForLater();
+            return;
+          } catch (queueError) {
+            console.warn("Unable to queue inspection report:", queueError);
+          }
+        }
+      }
+
       Alert.alert(
         isEditing ? "Update Failed" : "Submission Failed",
         getErrorMessage(error),
@@ -464,6 +848,8 @@ export default function InspectionReportForm() {
       setIsSubmitting(false);
     }
   };
+
+  const isBusy = isSubmitting || (!isEditing && offlineDraft.isRestoring);
 
   const photoPickerAreas = useMemo(
     () => areas.map((area) => ({ id: area.id, label: area.name })),
@@ -475,24 +861,33 @@ export default function InspectionReportForm() {
     : "New Inspection Report";
   const canSubmit = !!jobId && (isEditing || !!activeJob);
 
+  if (!isEditing && isLoadingJob) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#F8F7FC]">
+        <ActivityIndicator size="large" color="#5141A5" />
+        <Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text>
+      </View>
+    );
+  }
+
   return (
-    <View className="flex-1 bg-[#F1F1F7]">
-      <View className="flex-row items-center justify-between border-b border-[#E9E8F1] bg-white px-5 py-4">
+    <View className="flex-1 bg-[#F8F7FC]">
+      <View className="flex-row items-center justify-between border-b border-[#E9E6F3] bg-white px-5 py-4">
         <Pressable
-          className="rounded-lg border border-[#E9E8F1] bg-[#F1EEFF] px-3 py-1.5"
+          className="rounded-lg border border-[#E9E6F3] bg-[#F1EEFF] px-3 py-1.5"
           onPress={() => router.back()}
-          disabled={isSubmitting}
+          disabled={isBusy}
         >
           <Text className="text-md font-medium text-[#5141A5]">← Back</Text>
         </Pressable>
-        <Text className="text-lg font-bold text-[#17152D]">{title}</Text>
+        <Text className="text-lg font-bold text-[#211A48]">{title}</Text>
         <View className="w-12" />
       </View>
 
       <KeyboardAwareContainer ref={scrollRef} enabled={!addAreaVisible}>
         {isLoading ? (
           <View className="items-center justify-center py-12">
-            <ActivityIndicator size="large" color="#6654D9" />
+            <ActivityIndicator size="large" color="#5141A5" />
             <Text className="mt-3 text-sm text-[#85849A]">
               Loading inspection report...
             </Text>
@@ -526,12 +921,12 @@ export default function InspectionReportForm() {
                   key={area.id}
                   className={`mb-3 rounded-xl border p-4 shadow-sm ${
                     area.is_na
-                      ? "border-[#E9E8F1] bg-[#F1EEFF]"
-                      : "border-[#E9E8F1] bg-white"
+                      ? "border-[#E9E6F3] bg-[#F1EEFF]"
+                      : "border-[#E9E6F3] bg-white"
                   }`}
                 >
                   <View className="mb-4 flex-row items-center justify-between">
-                    <Text className="mr-2 flex-1 text-sm font-bold text-[#17152D]">
+                    <Text className="mr-2 flex-1 text-sm font-bold text-[#211A48]">
                       {area.name}
                     </Text>
 
@@ -543,17 +938,17 @@ export default function InspectionReportForm() {
                       <Switch
                         value={area.is_na}
                         onValueChange={(value) =>
-                          updateArea(area.id, { is_na: value })
+                          toggleAreaNotApplicable(area.id, value)
                         }
-                        disabled={isSubmitting}
-                        trackColor={{ false: "#cbd5e1", true: "#64748b" }}
+                        disabled={isBusy}
+                        trackColor={{ false: "#D5C9FF", true: "#5141A5" }}
                         thumbColor="#ffffff"
                       />
 
                       {!DEFAULT_AREAS.some((item) => item.id === area.id) && (
                         <Pressable
                           onPress={() => removeArea(area.id)}
-                          disabled={isSubmitting}
+                          disabled={isBusy}
                           className="ml-1"
                         >
                           <Text className="text-xs font-bold text-rose-500">
@@ -578,12 +973,12 @@ export default function InspectionReportForm() {
                         onChangeText={(value) =>
                           updateArea(area.id, { notes: value })
                         }
-                        editable={!isSubmitting && !area.is_na}
+                        editable={!isBusy && !area.is_na}
                         multiline
                         textAlignVertical="top"
                         placeholder={`Enter notes for ${area.name.toLowerCase()}...`}
                         placeholderTextColor="#A5A3B8"
-                        className="mb-3 min-h-[88px] rounded-xl border border-[#E9E8F1] bg-[#F1F1F7] p-3 text-sm text-[#17152D]"
+                        className="mb-3 min-h-[88px] rounded-xl border border-[#E9E6F3] bg-[#F8F7FC] p-3 text-sm text-[#211A48]"
                       />
 
                       <Text className="mb-2 text-xs font-semibold uppercase text-[#85849A]">
@@ -594,7 +989,7 @@ export default function InspectionReportForm() {
                         photos={area.photos}
                         onAdd={() => setPhotoTarget(area.id)}
                         onRemove={(index) => removePhoto(area.id, index)}
-                        disabled={isSubmitting || area.is_na}
+                        disabled={isBusy || area.is_na}
                       />
                     </View>
 
@@ -603,7 +998,7 @@ export default function InspectionReportForm() {
                         pointerEvents="none"
                         className="absolute inset-0 items-center justify-center"
                       >
-                        <View className="rounded-lg border border-slate-300 bg-[#F1EEFF]/95 px-4 py-2">
+                        <View className="rounded-lg border border-[#D5C9FF] bg-[#F1EEFF]/95 px-4 py-2">
                           <Text className="text-sm font-semibold text-[#68677D]">
                             Not applicable
                           </Text>
@@ -615,16 +1010,16 @@ export default function InspectionReportForm() {
               ))}
               <Pressable
                 onPress={() => setAddAreaVisible(true)}
-                disabled={isSubmitting}
-                className="mb-5 items-center rounded-xl border border-indigo-200 bg-indigo-50 p-3"
+                disabled={isBusy}
+                className="mb-5 items-center rounded-xl border border-[#D5C9FF] bg-[#F5F2FF] p-3"
               >
-                <Text className="text-sm font-bold text-indigo-700">
+                <Text className="text-sm font-bold text-[#5141A5]">
                   + Add Area
                 </Text>
               </Pressable>
             </View>
 
-            <View className="mb-5 rounded-2xl border border-[#E9E8F1] bg-white p-4 shadow-sm">
+            <View className="mb-5 rounded-2xl border border-[#E9E6F3] bg-white p-4 shadow-sm">
               <Text className="mb-2 text-md font-bold uppercase tracking-wider text-[#85849A]">
                 General Inspection Photos
               </Text>
@@ -636,13 +1031,13 @@ export default function InspectionReportForm() {
                 photos={generalPhotos}
                 onAdd={() => setPhotoTarget("generic")}
                 onRemove={(index) => removePhoto("generic", index)}
-                disabled={isSubmitting}
+                disabled={isBusy}
               />
             </View>
 
             {isSubmitting && (
               <View className="mb-3 flex-row items-center justify-center">
-                <ActivityIndicator color="#6654D9" />
+                <ActivityIndicator color="#5141A5" />
                 <Text className="ml-2 text-sm text-[#85849A]">
                   Saving inspection photos and report...
                 </Text>
@@ -651,14 +1046,25 @@ export default function InspectionReportForm() {
 
             <Pressable
               onPress={() => void handleSubmit()}
-              disabled={isSubmitting || !canSubmit}
-              className={`mb-6 items-center rounded-xl p-4 ${isSubmitting || !canSubmit ? "bg-slate-300" : "bg-[#5141A5]"}`}
+              disabled={isBusy || !canSubmit || (isEditing && !isOnline)}
+              className={`mb-6 items-center rounded-xl p-4 ${isBusy || !canSubmit || (isEditing && !isOnline) ? "bg-[#A6A0D4]" : "bg-[#5141A5]"}`}
             >
-              {isSubmitting ? (
-                <Text className="font-semibold text-white">Submitting...</Text>
+              {isBusy ? (
+                <View className="flex-row items-center gap-2">
+                  <ActivityIndicator color="#ffffff" size="small" />
+                  <Text className="font-semibold text-white">
+                    {offlineDraft.isRestoring ? "Restoring draft..." : "Submitting..."}
+                  </Text>
+                </View>
               ) : (
                 <Text className="text-lg font-bold text-white">
-                  {isEditing ? "Save Changes" : "Submit Inspection Report"}
+                  {isEditing
+                    ? isOnline
+                      ? "Save Changes"
+                      : "Connect to Save Changes"
+                    : isOnline
+                      ? "Submit Inspection Report"
+                      : "Save for Later"}
                 </Text>
               )}
             </Pressable>
@@ -690,7 +1096,7 @@ export default function InspectionReportForm() {
               placeholder="Area name"
               placeholderTextColor="#A5A3B8"
               autoFocus
-              className="mt-4 rounded-xl border border-[#E9E8F1] bg-[#FAFAFD] p-3 text-[#302D4B]"
+              className="mt-4 rounded-xl border border-[#E9E6F3] bg-[#FAFAFD] p-3 text-[#302D4B]"
             />
             <View className="mt-4 flex-row justify-end gap-3">
               <Pressable

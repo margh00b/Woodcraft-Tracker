@@ -15,7 +15,7 @@ export default function FlhaAcknowledgement({
       onPress={onToggle}
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
-      className="flex-row items-center bg-white p-4 rounded-2xl border border-[#E9E8F1] mb-6"
+      className="flex-row items-center bg-white p-4 rounded-2xl border border-[#E9E6F3] mb-6"
       style={{ shadowColor: "#29234D", shadowOpacity: 0.045, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}
     >
       <View

@@ -8,9 +8,11 @@ import {
 } from "react-native";
 import { useJob } from "@/context/JobContext";
 import { useJobSearch } from "@/hooks/useJobSearch";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
 export default function JobSearchBar() {
   const { searchJobs, isSearching, reset } = useJobSearch();
+  const { isOnline } = useNetworkStatus();
   const {
     searchResultJob,
     setSearchResultJob,
@@ -40,6 +42,11 @@ export default function JobSearchBar() {
       return;
     }
 
+    if (!isOnline) {
+      setHasSearched(true);
+      return;
+    }
+
     if (cleanInput === searchQuery) {
       setHasSearched(true);
       return;
@@ -63,7 +70,7 @@ export default function JobSearchBar() {
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [jobNumberInput]);
+  }, [jobNumberInput, isOnline]);
 
   const cleanLength = jobNumberInput.trim().length;
 
@@ -75,9 +82,9 @@ export default function JobSearchBar() {
   };
 
   return (
-    <View className=" rounded-[22px] border border-[#E9E8F1] bg-white p-4 shadow-sm mb-6">
+    <View className="mb-6 rounded-[20px] border border-[#E9E6F3] bg-white p-4 shadow-sm">
       <View className="mb-3 flex-row items-center justify-between">
-        <Text className="text-sm font-bold uppercase tracking-wider text-[#68677D]">
+        <Text className="text-sm font-bold uppercase tracking-wider text-[#49475F]">
           Job Number
         </Text>
 
@@ -93,9 +100,9 @@ export default function JobSearchBar() {
       </View>
 
       <TextInput
-        className="h-12 rounded-2xl border border-[#E9E8F1] bg-[#F7F7FB] px-3 text-base font-semibold text-[#17152D]"
+        className="h-12 rounded-xl border border-[#E9E6F3] bg-[#F8F7FC] px-3 text-base font-semibold text-[#211A48]"
         placeholder="Enter job number..."
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#A6A3BB"
         keyboardType="number-pad"
         returnKeyType="search"
         value={jobNumberInput}
@@ -107,14 +114,14 @@ export default function JobSearchBar() {
 
       <View className="mt-3">
         {cleanLength > 0 && cleanLength < 5 && (
-          <Text className="text-sm text-slate-400">
+          <Text className="text-sm text-[#85849A]">
             Enter at least 5 digits ({cleanLength}/5)
           </Text>
         )}
 
         {isSearching && (
           <View className="flex-row items-center py-1">
-            <ActivityIndicator size="small" color="#6654D9" />
+            <ActivityIndicator size="small" color="#5141A5" />
             <Text className="ml-2 text-sm text-[#85849A]">
               Searching jobs...
             </Text>
@@ -124,7 +131,8 @@ export default function JobSearchBar() {
         {!isSearching &&
           hasSearched &&
           cleanLength >= 5 &&
-          matchingJobs.length === 0 && (
+          matchingJobs.length === 0 &&
+          isOnline && (
             <View className="flex-row items-start rounded-lg border border-rose-200 bg-rose-50 p-3">
               <Text className="mr-2 text-sm font-bold text-rose-600">!</Text>
               <Text className="flex-1 text-sm text-rose-700">
@@ -132,6 +140,15 @@ export default function JobSearchBar() {
               </Text>
             </View>
           )}
+
+        {!isOnline && cleanLength >= 5 && (
+          <View className="flex-row items-start rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <Text className="mr-2 text-sm font-bold text-amber-700">!</Text>
+            <Text className="flex-1 text-sm text-amber-800">
+              Job search needs an internet connection. You can still open a job already saved on this device.
+            </Text>
+          </View>
+        )}
       </View>
     </View>
   );

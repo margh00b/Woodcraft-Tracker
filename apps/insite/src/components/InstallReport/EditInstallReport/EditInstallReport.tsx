@@ -574,17 +574,17 @@ export default function EditInstallReport({
   const isLoading = isLoadingJob || isLoadingReport;
 
   return (
-    <View className="flex-1 bg-[#F1F1F7]">
-      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
+    <View className="flex-1 bg-[#F8F7FC]">
+      <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E6F3]">
         <Pressable
-          className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
+          className="px-3 py-1.5 rounded-lg bg-[#F5F2FF] border border-[#E9E6F3]"
           onPress={() => router.back()}
           disabled={isSubmitting}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
         </Pressable>
 
-        <Text className="text-lg font-bold text-[#17152D]">
+        <Text className="text-lg font-bold text-[#211A48]">
           Edit Report #{parsedReportId}
         </Text>
 
@@ -594,7 +594,7 @@ export default function EditInstallReport({
       <KeyboardAwareContainer ref={scrollViewRef} enabled={!customModalVisible}>
         {isLoading ? (
           <View className="flex-1 items-center justify-center py-12">
-            <ActivityIndicator size="large" color="#6654D9" />
+            <ActivityIndicator size="large" color="#5141A5" />
             <Text className="mt-3 text-sm text-[#85849A]">
               Loading job and report details...
             </Text>
@@ -659,15 +659,15 @@ export default function EditInstallReport({
               <Pressable
                 onPress={() => setCustomModalVisible(true)}
                 disabled={isSubmitting}
-                className="bg-indigo-50 border border-indigo-200 p-3 rounded-lg items-center mb-6"
+                className="bg-[#F5F2FF] border border-[#D5C9FF] p-3 rounded-lg items-center mb-6"
               >
-                <Text className="text-indigo-700 font-bold text-sm">
+                <Text className="text-[#5141A5] font-bold text-sm">
                   + Add Opening / Area
                 </Text>
               </Pressable>
             </View>
 
-            <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
+            <View className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-5 shadow-sm">
               <Text className="text-md font-semibold text-[#85849A] uppercase mb-3">
                 Installation Photos
               </Text>
@@ -696,8 +696,8 @@ export default function EditInstallReport({
         <Pressable
           className={`p-4 rounded-xl items-center mb-6 ${
             selectedJob && !isLoading && !isSubmitting
-              ? "bg-[#5141A5] active:bg-slate-800"
-              : "bg-slate-300"
+              ? "bg-[#5141A5] active:bg-[#403285]"
+              : "bg-[#A6A0D4]"
           }`}
           disabled={!selectedJob || isLoading || isSubmitting}
           onPress={() => void handleUpdate()}

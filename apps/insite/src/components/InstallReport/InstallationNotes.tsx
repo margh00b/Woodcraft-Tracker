@@ -11,15 +11,15 @@ export function InstallationNotes({
   onChange,
 }: InstallationNotesProps) {
   return (
-    <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
+    <View className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-5 shadow-sm">
       <Text className="text-md font-semibold text-[#85849A] uppercase mb-2">
         Installation Notes
       </Text>
 
       <TextInput
-        className="bg-[#F1F1F7] border border-[#E9E8F1] rounded-lg p-3 text-[#17152D] text-sm h-24"
+        className="bg-[#F8F7FC] border border-[#E9E6F3] rounded-lg p-3 text-[#211A48] text-sm h-24"
         placeholder="Document any modifications, missing materials, or site notes..."
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#A6A3BB"
         multiline
         textAlignVertical="top"
         value={value}

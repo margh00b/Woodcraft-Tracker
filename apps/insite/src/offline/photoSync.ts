@@ -1,0 +1,81 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AttachmentPayload } from "@/types/markout";
+import type { OfflineSubmission } from "@/offline/database";
+import { readOfflinePhoto } from "@/offline/photos";
+import {
+  createPendingSubmission,
+  setPendingSubmissionStatus,
+} from "@/utils/submissionRecovery";
+
+export async function uploadQueuedPhotos(
+  submission: OfflineSubmission,
+  supabase: SupabaseClient,
+): Promise<AttachmentPayload[]> {
+  const attachments: AttachmentPayload[] = [];
+  const photos = await Promise.all(
+    submission.photoIds.map(async (photoId) => {
+      const photo = await readOfflinePhoto(photoId);
+      if (
+        !photo ||
+        photo.userId !== submission.userId ||
+        photo.jobId !== submission.jobId
+      ) {
+        throw new Error(
+          "A photo needed by this submission is missing from this device. Keep the draft and add the photo again.",
+        );
+      }
+      if (photo.blob.size === 0 || photo.blob.size > 5 * 1024 * 1024) {
+        throw new Error(
+          `${photo.fileName} is empty or exceeds the 5MB photo limit.`,
+        );
+      }
+      return photo;
+    }),
+  );
+
+  const storagePaths = photos.map((photo, index) => {
+    const category = photo.category || submission.formType;
+    const tag = photo.tag || category;
+    const cleanTag = tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
+    const fileName = `${category.toLowerCase()}_${cleanTag}_${submission.id}_${index}.jpg`;
+    return `${submission.jobId}/${category}/${submission.id}/${fileName}`;
+  });
+
+  await createPendingSubmission(submission.id, storagePaths);
+
+  for (let index = 0; index < photos.length; index += 1) {
+    const photo = photos[index];
+    const category = photo.category || submission.formType;
+    const tag = photo.tag || category;
+    const cleanTag =
+      tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
+    const fileName = `${category.toLowerCase()}_${cleanTag}_${submission.id}_${index}.jpg`;
+    const storagePath = storagePaths[index];
+    const bytes = new Uint8Array(await photo.blob.arrayBuffer());
+
+    const { error } = await supabase.storage
+      .from("job_files")
+      .upload(storagePath, bytes, {
+        contentType: photo.mimeType || "image/jpeg",
+        upsert: true,
+      });
+
+    if (error) {
+      throw new Error(
+        `Unable to upload ${photo.fileName}: ${error.message}`,
+      );
+    }
+
+    attachments.push({
+      file_name: fileName,
+      file_path: storagePath,
+      file_type: photo.mimeType || "image/jpeg",
+      file_size: photo.size || photo.blob.size,
+      category,
+      file_tag: tag,
+    });
+  }
+
+  await setPendingSubmissionStatus(submission.id, "committing");
+  return attachments;
+}

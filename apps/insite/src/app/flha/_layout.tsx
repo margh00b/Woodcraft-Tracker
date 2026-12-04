@@ -8,9 +8,9 @@ export default function FlhaLayout() {
   const { selectedJob, activeJobVariants } = useJob();
 
   return (
-    <View className="flex-1 bg-slate-50">
+    <View className="flex-1 bg-[#F8F7FC]">
       {selectedJob && (
-        <View className="px-2 pt-1 pb-1 bg-slate-50">
+        <View className="px-2 pt-1 pb-1 bg-[#F8F7FC]">
           <ActiveJobCard
             job={selectedJob}
             relatedJobs={activeJobVariants}
@@ -23,7 +23,7 @@ export default function FlhaLayout() {
           screenOptions={{
             headerShown: false,
             animation: "slide_from_right",
-            contentStyle: { backgroundColor: "#f8fafc" },
+            contentStyle: { backgroundColor: "#F8F7FC" },
           }}
         >
           <Stack.Screen name="index" />
