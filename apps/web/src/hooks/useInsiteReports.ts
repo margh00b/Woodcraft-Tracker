@@ -201,35 +201,46 @@ export function useInsiteReports({
         (jobs ?? []).map((job) => [job.id, job.job_number]),
       );
 
-      const jobNumbers = [
+      const salesOrderIds = [
         ...new Set(
           (jobs ?? [])
-            .map((job) => job.job_number)
-            .filter((value) => value != null),
+            .map((job) => job.sales_order_id)
+            .filter((id): id is number => id != null),
         ),
       ];
 
-      const { data: addresses, error: addressError } = jobNumbers.length
-        ? await supabase
-            .from("installation_table_view")
-            .select("job_number, site_address")
-            .in("job_number", jobNumbers)
-        : { data: [], error: null };
+      const { data: salesOrders, error: salesOrdersError } =
+        salesOrderIds.length
+          ? await supabase
+              .from("sales_orders")
+              .select("id, shipping_street, shipping_city, shipping_province")
+              .in("id", salesOrderIds)
+          : { data: [], error: null };
 
-      if (addressError) throw addressError;
+      if (salesOrdersError) throw salesOrdersError;
 
-      const addressByJob = new Map<string, string>();
+      const addressBySalesOrderId = new Map(
+        (salesOrders ?? []).map((order) => {
+          const address = [
+            order.shipping_street,
+            order.shipping_city,
+            order.shipping_province,
+          ]
+            .filter(Boolean)
+            .join(", ");
 
-      for (const row of addresses ?? []) {
-        if (
-          row.job_number != null &&
-          row.site_address &&
-          !addressByJob.has(String(row.job_number))
-        ) {
-          addressByJob.set(String(row.job_number), row.site_address);
-        }
-      }
+          return [order.id, address || null];
+        }),
+      );
 
+      const addressByJobId = new Map(
+        (jobs ?? []).map((job) => [
+          job.id,
+          job.sales_order_id == null
+            ? null
+            : (addressBySalesOrderId.get(job.sales_order_id) ?? null),
+        ]),
+      );
       const attachmentCounts = new Map<number, number>();
 
       if (attachmentColumn) {
@@ -260,10 +271,7 @@ export function useInsiteReports({
             ...report,
             details: reportDetails ?? {},
             job_number: jobNumber == null ? null : String(jobNumber),
-            address:
-              jobNumber == null
-                ? null
-                : (addressByJob.get(String(jobNumber)) ?? null),
+            address: addressByJobId.get(report.job_id) ?? null,
             attachment_count: attachmentCounts.get(report.id) ?? 0,
           } as InsiteReport;
         }),
