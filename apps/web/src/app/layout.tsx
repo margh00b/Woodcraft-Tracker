@@ -28,7 +28,14 @@ const dashboardLinks: SidebarLink[] = [
   {
     iconName: "ReceiptText",
     label: "App Reports",
-    allowedRoles: ["admin", "installation", "service", "designer", "safety", "inspection"],
+    allowedRoles: [
+      "admin",
+      "installation",
+      "service",
+      "designer",
+      "safety",
+      "inspection",
+    ],
     links: [
       {
         iconName: "ClipboardCheck",
@@ -46,13 +53,13 @@ const dashboardLinks: SidebarLink[] = [
         iconName: "ClipboardCheck",
         label: "Inspection Reports",
         path: "/dashboard/inspection-reports",
-        allowedRoles: ["admin", "inspection"],
+        allowedRoles: ["admin", "installation", "service", "designer"],
       },
       {
         iconName: "AlertTriangle",
         label: "FLHA Reports",
         path: "/dashboard/flha-reports",
-        allowedRoles: ["admin", "safety"],
+        allowedRoles: ["admin", "installation", "service", "designer"],
       },
     ],
   },
