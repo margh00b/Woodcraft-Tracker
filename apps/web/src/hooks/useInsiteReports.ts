@@ -5,7 +5,11 @@ import type { PaginationState } from "@tanstack/react-table";
 import dayjs from "dayjs";
 import { useSupabase } from "@/hooks/useSupabase";
 
-export type InsiteReportType = "install_reports" | "markouts" | "flha" | "inspection_reports";
+export type InsiteReportType =
+  | "install_reports"
+  | "markouts"
+  | "flha"
+  | "inspection_reports";
 
 export type InsiteReport = {
   id: number;
@@ -64,31 +68,32 @@ export function useInsiteReports({
       let matchingJobIds: number[] | null = null;
 
       if (filters.address.trim()) {
-        const { data, error } = await supabase
-          .from("installation_table_view")
-          .select("job_number")
-          .ilike("site_address", `%${filters.address.trim()}%`)
+        const searchAddress = filters.address.trim();
+
+        const { data: salesOrders, error: salesOrdersError } = await supabase
+          .from("sales_orders")
+          .select("id")
+          .or(
+            [
+              `shipping_street.ilike.%${searchAddress}%`,
+              `shipping_city.ilike.%${searchAddress}%`,
+              `shipping_province.ilike.%${searchAddress}%`,
+            ].join(","),
+          )
           .limit(5000);
 
-        if (error) throw error;
+        if (salesOrdersError) throw salesOrdersError;
 
-        const numbers = [
-          ...new Set(
-            (data ?? [])
-              .map((row) => row.job_number)
-              .filter((value) => value != null)
-              .map(String),
-          ),
-        ];
+        const salesOrderIds = (salesOrders ?? []).map((order) => order.id);
 
-        if (!numbers.length) {
+        if (!salesOrderIds.length) {
           return { reports: [] as InsiteReport[], count: 0 };
         }
 
         const { data: jobs, error: jobsError } = await supabase
           .from("jobs")
           .select("id")
-          .in("job_number", numbers);
+          .in("sales_order_id", salesOrderIds);
 
         if (jobsError) throw jobsError;
 
@@ -178,7 +183,10 @@ export function useInsiteReports({
 
       const [{ data: jobs, error: jobsError }, attachmentResult] =
         await Promise.all([
-          supabase.from("jobs").select("id, job_number").in("id", jobIds),
+          supabase
+            .from("jobs")
+            .select("id, job_number, sales_order_id")
+            .in("id", jobIds),
           attachmentColumn
             ? supabase
                 .from("job_attachments")
@@ -186,7 +194,6 @@ export function useInsiteReports({
                 .in(attachmentColumn, reportIds)
             : Promise.resolve({ data: [], error: null }),
         ]);
-
       if (jobsError) throw jobsError;
       if (attachmentResult.error) throw attachmentResult.error;
 
