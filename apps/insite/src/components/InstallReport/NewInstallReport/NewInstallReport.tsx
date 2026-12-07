@@ -541,6 +541,10 @@ export default function NewInstallReport() {
     const photoIds = rawTasks
       .map((photo) => photo.offlineId)
       .filter((id): id is string => !!id);
+    if (photoIds.length !== rawTasks.length) {
+      showInstallReportAlert("Photos not saved", "One or more photos are not stored for offline use. Remove and add those photos again before saving the report.");
+      return;
+    }
     const draftSnapshot: InstallOfflineDraft = {
       checklist,
       notes,

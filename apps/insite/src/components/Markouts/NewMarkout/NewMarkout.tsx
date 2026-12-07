@@ -300,7 +300,7 @@ export default function NewMarkout() {
       .map((photo) => photo.offlineId)
       .filter((id): id is string => !!id);
     if (photoIds.length !== photos.length) {
-      Alert.alert("Photos not saved", "One or more photos are not stored for offline use. Remove and add those photos again before saving the report.");
+      showOfflineSaved("Photos not saved", "One or more photos are not stored for offline use. Remove and add those photos again before saving the report.", () => {});
       return;
     }
     const draftSnapshot: MarkoutOfflineDraft = {
