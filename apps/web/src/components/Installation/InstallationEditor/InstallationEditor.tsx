@@ -26,6 +26,7 @@ import {
   Textarea,
   Badge,
   Modal,
+  Menu,
   Tooltip,
   ThemeIcon,
   ActionIcon,
@@ -54,6 +55,7 @@ import {
   FaExclamationTriangle,
   FaClipboardList,
   FaWarehouse,
+  FaChevronDown,
   FaCheck,
 } from "react-icons/fa";
 
@@ -584,20 +586,56 @@ export default function InstallationEditor({ jobId }: { jobId: number }) {
                         </Text>
                       </Stack>
                     </Group>
-                    <Button
-                      variant="light"
-                      color="violet"
-                      leftSection={<FaClipboardList size={15} />}
-                      onClick={() =>
-                        navigatePush(
-                          `/dashboard/install-reports?jobBaseNumber=${encodeURIComponent(
-                            jobData.job_base_number,
-                          )}`,
-                        )
-                      }
-                    >
-                      View Reports
-                    </Button>
+                    <Menu position="bottom-end" withinPortal>
+                      <Menu.Target>
+                        <Button
+                          variant="light"
+                          color="violet"
+                          leftSection={<FaClipboardList size={15} />}
+                          rightSection={<FaChevronDown size={12} />}
+                        >
+                          View Reports
+                        </Button>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item
+                          onClick={() =>
+                            navigatePush(
+                              `/dashboard/flha-reports?jobId=${jobData.id}`,
+                            )
+                          }
+                        >
+                          FLHA
+                        </Menu.Item>
+                        <Menu.Item
+                          onClick={() =>
+                            navigatePush(
+                              `/dashboard/markout-reports?jobId=${jobData.id}`,
+                            )
+                          }
+                        >
+                          Markouts
+                        </Menu.Item>
+                        <Menu.Item
+                          onClick={() =>
+                            navigatePush(
+                              `/dashboard/inspection-reports?jobId=${jobData.id}`,
+                            )
+                          }
+                        >
+                          Inspection
+                        </Menu.Item>
+                        <Menu.Item
+                          onClick={() =>
+                            navigatePush(
+                              `/dashboard/install-reports?jobId=${jobData.id}`,
+                            )
+                          }
+                        >
+                          Installation
+                        </Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
                   </Group>
                 </Paper>
                 <Divider my="sm" color={colors.violet.primary} />

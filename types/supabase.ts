@@ -21,28 +21,28 @@ export type Database = {
                   ]
                 },"inspection_reports": {
                   Row: {
-                    "created_at": string,"details": NonNullable<Json>,"id": number,"idempotency_key": string | null,"job_id": number,"started_at": string,"submitted_by": string | null,"updated_at": string
+                    "created_at": string,"details": NonNullable<Json>,"id": number,"idempotency_key": string | null,"job_id": number,"started_at": string,"status": string,"submitted_by": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"details"?: NonNullable<Json>,"id"?: number,"idempotency_key"?: string | null,"job_id": number,"started_at"?: string,"submitted_by"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"details"?: NonNullable<Json>,"id"?: number,"idempotency_key"?: string | null,"job_id": number,"started_at"?: string,"status"?: string,"submitted_by"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"details"?: NonNullable<Json>,"id"?: number,"idempotency_key"?: string | null,"job_id"?: number,"started_at"?: string,"submitted_by"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"details"?: NonNullable<Json>,"id"?: number,"idempotency_key"?: string | null,"job_id"?: number,"started_at"?: string,"status"?: string,"submitted_by"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
                   ]
                 },"install_reports": {
                   Row: {
-                    "created_at": string,"details": NonNullable<Json>,"id": number,"idempotency_key": string | null,"job_id": number,"submitted_by": string | null,"updated_at": string
+                    "created_at": string,"details": NonNullable<Json>,"id": number,"idempotency_key": string | null,"job_id": number,"status": string,"submitted_by": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"details"?: NonNullable<Json>,"id"?: number,"idempotency_key"?: string | null,"job_id": number,"submitted_by"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"details"?: NonNullable<Json>,"id"?: number,"idempotency_key"?: string | null,"job_id": number,"status"?: string,"submitted_by"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"details"?: NonNullable<Json>,"id"?: number,"idempotency_key"?: string | null,"job_id"?: number,"submitted_by"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"details"?: NonNullable<Json>,"id"?: number,"idempotency_key"?: string | null,"job_id"?: number,"status"?: string,"submitted_by"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     

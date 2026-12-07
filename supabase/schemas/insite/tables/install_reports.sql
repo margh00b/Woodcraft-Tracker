@@ -3,6 +3,7 @@ CREATE TABLE "insite"."install_reports" (
   "job_id"          bigint                   NOT NULL,
   "details"         jsonb                    NOT NULL DEFAULT '{}'::jsonb,
   "submitted_by"    text,
+  "status"          text                     NOT NULL DEFAULT 'unprocessed',
   "created_at"      timestamp with time zone NOT NULL DEFAULT now(),
   "updated_at"      timestamp with time zone NOT NULL DEFAULT now(),
   "idempotency_key" uuid,
