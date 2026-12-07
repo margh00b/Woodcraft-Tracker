@@ -21,7 +21,7 @@ export type InsiteReport = {
   job_number: string | null;
   address: string | null;
   attachment_count: number;
-  status: InsiteReportStatus;
+  status?: InsiteReportStatus;
 };
 
 export type InsiteReportStatus = "unprocessed" | "reviewed";
