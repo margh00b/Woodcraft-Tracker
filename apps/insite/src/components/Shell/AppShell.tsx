@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ActivityIndicator, DeviceEventEmitter, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Stack, useRouter, useSegments } from "expo-router";
@@ -47,6 +47,11 @@ export default function AppShell() {
   } = useJob();
   const { isOnline } = useNetworkStatus();
   const { warning: storageWarning, dismissWarning } = useOfflineStorageStatus();
+  const selectedJobRef = useRef(selectedJob);
+
+  useEffect(() => {
+    selectedJobRef.current = selectedJob;
+  }, [selectedJob]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -65,73 +70,87 @@ export default function AppShell() {
   useEffect(() => {
     if (!session || !user?.id || !isOnline) return;
 
-    const syncPendingWork = () => {
-      void syncOfflineSubmissions(user.id, supabase, offlineSyncHandlers)
-        .then(async (result) => {
-          // Replace a temporary offline job ID after its queued report syncs.
-          if (result.synced < 1 || !selectedJob) return;
-
-          let refreshedJob: typeof selectedJob = null;
-          if (selectedJob.id > 0) {
-            const { data, error } = await supabase
-              .from("jobs")
-              .select(JOB_DETAILS_SELECT)
-              .eq("id", selectedJob.id)
-              .maybeSingle();
-            if (error) throw error;
-            refreshedJob = data as typeof selectedJob;
-          } else {
-            const { data, error } = await supabase
-              .from("jobs")
-              .select(JOB_DETAILS_SELECT)
-              .eq("job_number", selectedJob.job_number)
-              .maybeSingle();
-            if (error) throw error;
-            refreshedJob = data as typeof selectedJob;
-          }
-          if (!refreshedJob) return;
-
-          const job = refreshedJob;
-          setSelectedJob(job);
-          const baseNumber = job.job_number.split("-")[0];
-          const { data: variants, error: variantsError } = await supabase
-            .from("jobs")
-            .select(JOB_DETAILS_SELECT)
-            .or("job_number.eq." + baseNumber + ",job_number.like." + baseNumber + "-%")
-            .order("job_number", { ascending: true });
-          if (variantsError) throw variantsError;
-
-          const byId = new Map<number, typeof job>();
-          for (const variant of (variants ?? []) as typeof job[]) byId.set(variant.id, variant);
-          byId.set(job.id, job);
-          setActiveJobVariants(Array.from(byId.values()));
-          if (Platform.OS === "web" && typeof window !== "undefined") {
-            window.dispatchEvent(new Event("insite:offline-sync-complete"));
-          } else {
-            DeviceEventEmitter.emit("insite:offline-sync-complete");
-          }
-        })
-        .catch((error) =>
-          console.warn("Insite offline synchronization could not start:", error),
+    let disposed = false;
+    const syncPendingWork = async () => {
+      try {
+        const result = await syncOfflineSubmissions(
+          user.id,
+          supabase,
+          offlineSyncHandlers,
         );
+        if (disposed || result.synced < 1) return;
+
+        // Read the latest selection after sync completes. Keeping it in a ref
+        // prevents selection changes from starting duplicate sync attempts.
+        const currentJob = selectedJobRef.current;
+        if (currentJob) {
+          const jobQuery = supabase
+            .from("jobs")
+            .select(JOB_DETAILS_SELECT);
+          const { data, error } =
+            currentJob.id > 0
+              ? await jobQuery.eq("id", currentJob.id).maybeSingle()
+              : await jobQuery
+                  .eq("job_number", currentJob.job_number)
+                  .maybeSingle();
+
+          if (error) throw error;
+          if (disposed) return;
+
+          if (data) {
+            const refreshedJob = data as typeof currentJob;
+            setSelectedJob(refreshedJob);
+            const baseNumber = refreshedJob.job_number.split("-")[0];
+            const { data: variants, error: variantsError } = await supabase
+              .from("jobs")
+              .select(JOB_DETAILS_SELECT)
+              .or("job_number.eq." + baseNumber + ",job_number.like." + baseNumber + "-%")
+              .order("job_number", { ascending: true });
+
+            if (variantsError) throw variantsError;
+            if (disposed) return;
+
+            const byId = new Map<number, typeof refreshedJob>();
+            for (const variant of (variants ?? []) as typeof refreshedJob[]) {
+              byId.set(variant.id, variant);
+            }
+            byId.set(refreshedJob.id, refreshedJob);
+            setActiveJobVariants(Array.from(byId.values()));
+          }
+        }
+
+        if (Platform.OS === "web" && typeof window !== "undefined") {
+          window.dispatchEvent(new Event("insite:offline-sync-complete"));
+        } else {
+          DeviceEventEmitter.emit("insite:offline-sync-complete");
+        }
+      } catch (error) {
+        if (!disposed) {
+          console.warn("Insite offline synchronization could not start:", error);
+        }
+      }
     };
 
-    syncPendingWork();
+    void syncPendingWork();
 
-    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (Platform.OS !== "web" || typeof window === "undefined") {
+      return () => {
+        disposed = true;
+      };
+    }
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") syncPendingWork();
+      if (document.visibilityState === "visible") void syncPendingWork();
     };
-
     window.addEventListener("focus", syncPendingWork);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
+      disposed = true;
       window.removeEventListener("focus", syncPendingWork);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [session, user?.id, supabase, isOnline, selectedJob, setSelectedJob, setActiveJobVariants]);
+  }, [session, user?.id, supabase, isOnline, setSelectedJob, setActiveJobVariants]);
 
   useEffect(() => {
     if (
