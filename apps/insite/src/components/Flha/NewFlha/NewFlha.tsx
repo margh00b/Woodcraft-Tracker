@@ -1,6 +1,13 @@
 import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  Alert,
+  ActivityIndicator,
+} from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import * as Crypto from "expo-crypto";
 import { useSupabase } from "@/hooks/useSupabase";
@@ -175,8 +182,7 @@ export default function NewFlha() {
       return;
     }
 
-    const submissionId =
-      offlineDraft.draft.submissionId || Crypto.randomUUID();
+    const submissionId = offlineDraft.draft.submissionId || Crypto.randomUUID();
     const draftSnapshot: FlhaOfflineDraft = {
       hazards: hazardRatings,
       notes,
@@ -279,7 +285,13 @@ export default function NewFlha() {
       <View className="flex-row items-center justify-between border-b border-[#E9E6F3] bg-white px-5 py-4">
         <Pressable
           className="rounded-xl border border-[#E4DFFF] bg-[#F5F2FF] px-3 py-2"
-          onPress={() => router.back()}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace("/");
+            }
+          }}
           accessibilityRole="button"
         >
           <Text className="font-semibold text-[#5141A5]">← Back</Text>

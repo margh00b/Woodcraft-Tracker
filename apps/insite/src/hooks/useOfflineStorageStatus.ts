@@ -30,13 +30,6 @@ export function useOfflineStorageStatus() {
           return;
         }
 
-        if (!isPersistent) {
-          setWarning(
-            "Your browser may clear saved drafts and photos automatically. Keep Insite open until your reports are synced.",
-          );
-          return;
-        }
-
         setWarning(null);
       } catch (error) {
         console.warn("Unable to check browser storage:", error);

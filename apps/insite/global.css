@@ -2,20 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/*
- * React Native Web renders Views and Pressables as div elements. If a
- * NativeWind border-color utility is omitted from the web stylesheet, the
- * browser falls back to its default currentColor (often near-black).
- * Set the Insite card/control border baseline here; generated utility
- * classes remain more specific and can still apply semantic border colors.
- */
-div {
-  border-color: #E9E6F3;
-}
-
 :root {
   color-scheme: light;
-  background: #F8F7FC;
+  background: #f8f7fc;
 }
 
 html,
@@ -27,7 +16,7 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  background: #F8F7FC;
+  background: #f8f7fc;
 }
 
 html,

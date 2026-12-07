@@ -1,11 +1,5 @@
 import React, { useCallback } from "react";
-import {
-  View,
-  Text,
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-} from "react-native";
+import { View, Text, ActivityIndicator, Pressable } from "react-native";
 import { useFormDetails, FormType } from "@/hooks/useFormDetails";
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,6 +22,7 @@ export function FormSubmissionsList({
   emptySubtitle,
 }: FormSubmissionsListProps) {
   const insets = useSafeAreaInsets();
+
   const {
     forms: reports,
     isLoading,
@@ -40,16 +35,16 @@ export function FormSubmissionsList({
   useFocusEffect(
     useCallback(() => {
       if (jobId) {
-        refetch(false);
+        void refetch(false);
       }
     }, [jobId, refetch]),
   );
 
   if (isLoading && reports.length === 0) {
     return (
-      <View className="p-8 items-center justify-center">
+      <View className="items-center justify-center p-8">
         <ActivityIndicator size="small" color="#5141A5" />
-        <Text className="text-sm text-[#85849A] mt-2">
+        <Text className="mt-2 text-sm text-[#85849A]">
           Loading {itemLabel.toLowerCase()}s...
         </Text>
       </View>
@@ -58,15 +53,15 @@ export function FormSubmissionsList({
 
   if (error) {
     return (
-      <View className="p-4 bg-rose-50 border border-rose-200 rounded-xl">
+      <View className="rounded-xl border border-rose-200 bg-rose-50 p-4">
         <Text className="text-sm font-semibold text-rose-700">
           Failed to load {itemLabel.toLowerCase()}s
         </Text>
         <Pressable
-          onPress={() => refetch()}
-          className="mt-2 bg-rose-600 px-3 py-1.5 rounded-lg self-start"
+          onPress={() => void refetch()}
+          className="mt-2 self-start rounded-lg bg-rose-600 px-3 py-1.5"
         >
-          <Text className="text-sm text-white font-medium">Retry</Text>
+          <Text className="text-sm font-medium text-white">Retry</Text>
         </Pressable>
       </View>
     );
@@ -74,11 +69,11 @@ export function FormSubmissionsList({
 
   if (reports.length === 0) {
     return (
-      <View className="p-6 bg-white border border-[#E9E6F3] rounded-xl items-center justify-center shadow-sm">
+      <View className="items-center justify-center rounded-xl border border-[#E9E6F3] bg-white p-6 shadow-sm">
         <Text className="text-base font-semibold text-[#211A48]">
           {emptyTitle || `No ${itemLabel}s Logged`}
         </Text>
-        <Text className="text-sm text-[#85849A] text-center mt-1">
+        <Text className="mt-1 text-center text-sm text-[#85849A]">
           {emptySubtitle ||
             `There are no ${itemLabel.toLowerCase()}s submitted for this job yet.`}
         </Text>
@@ -87,74 +82,70 @@ export function FormSubmissionsList({
   }
 
   return (
-    <View className="flex-1" style={{ marginBottom: insets.bottom + 10 }}>
-      <FlatList
-        data={reports}
-        keyExtractor={(item) => item.id.toString()}
-        showsVerticalScrollIndicator={false}
-        scrollEnabled={false}
-        renderItem={({ item }) => (
-          <Pressable
-            onPress={() => onSelectReport?.(item.id)}
-            className="bg-white p-4 rounded-xl border border-[#E9E6F3] mb-3 shadow-sm active:bg-[#F8F7FC]"
-          >
-            <View className="flex-row justify-between items-center mb-3">
-              <View className="bg-[#F5F2FF] px-2.5 py-1 rounded-md border border-[#E9E6F3]">
-                <Text className="text-sm font-bold text-[#211A48]">
-                  {itemLabel} #{item.id}
-                </Text>
-              </View>
-
-              <View className="items-end">
-                <Text className="text-[10px] font-medium text-[#A6A3BB] uppercase tracking-wider">
-                  Submitted By
-                </Text>
-                <Text
-                  className="text-sm font-semibold text-[#211A48]"
-                  numberOfLines={1}
-                >
-                  {item.submitted_by || "Unknown"}
-                </Text>
-              </View>
+    <View style={{ marginBottom: insets.bottom + 10 }}>
+      {reports.map((item) => (
+        <Pressable
+          key={item.id.toString()}
+          onPress={() => onSelectReport?.(item.id)}
+          className="mb-3 rounded-xl border border-[#E9E6F3] bg-white p-4 shadow-sm active:bg-[#F8F7FC]"
+        >
+          <View className="mb-3 flex-row items-center justify-between">
+            <View className="rounded-md border border-[#E9E6F3] bg-[#F5F2FF] px-2.5 py-1">
+              <Text className="text-sm font-bold text-[#211A48]">
+                {itemLabel} #{item.id}
+              </Text>
             </View>
 
-            <View className="pt-2 border-t border-[#F1F1F7] flex-row justify-between items-center">
-              <View>
-                <Text className="text-[10px] font-medium text-[#A6A3BB] uppercase tracking-wider mb-0.5">
-                  Created
-                </Text>
-                <Text className="text-sm font-medium text-[#68677D]">
-                  {item.created_at
-                    ? new Date(item.created_at).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })
-                    : "—"}
-                </Text>
-              </View>
-              {Boolean(item.updated_at) && (
-                <View className="items-end">
-                  <Text className="text-[10px] font-medium text-[#A6A3BB] uppercase tracking-wider mb-0.5">
-                    Updated
-                  </Text>
-                  <Text className="text-sm font-medium text-[#68677D]">
-                    {new Date(item.updated_at!).toLocaleDateString(undefined, {
+            <View className="items-end">
+              <Text className="text-[10px] font-medium uppercase tracking-wider text-[#A6A3BB]">
+                Submitted By
+              </Text>
+              <Text
+                className="text-sm font-semibold text-[#211A48]"
+                numberOfLines={1}
+              >
+                {item.submitted_by || "Unknown"}
+              </Text>
+            </View>
+          </View>
+
+          <View className="flex-row items-center justify-between border-t border-[#F1F1F7] pt-2">
+            <View>
+              <Text className="mb-0.5 text-[10px] font-medium uppercase tracking-wider text-[#A6A3BB]">
+                Created
+              </Text>
+              <Text className="text-sm font-medium text-[#68677D]">
+                {item.created_at
+                  ? new Date(item.created_at).toLocaleDateString(undefined, {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
                       hour: "numeric",
                       minute: "2-digit",
-                    })}
-                  </Text>
-                </View>
-              )}
+                    })
+                  : "—"}
+              </Text>
             </View>
-          </Pressable>
-        )}
-      />
+
+            {Boolean(item.updated_at) && (
+              <View className="items-end">
+                <Text className="mb-0.5 text-[10px] font-medium uppercase tracking-wider text-[#A6A3BB]">
+                  Updated
+                </Text>
+                <Text className="text-sm font-medium text-[#68677D]">
+                  {new Date(item.updated_at!).toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </Text>
+              </View>
+            )}
+          </View>
+        </Pressable>
+      ))}
     </View>
   );
 }

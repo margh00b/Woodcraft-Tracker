@@ -92,7 +92,8 @@ const DEFAULT_AREAS: Omit<InspectionArea, "photos">[] = [
 const GENERAL_TAG = "General Inspection";
 
 function isNetworkFailure(error: unknown): boolean {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    return true;
   const message =
     error instanceof Error
       ? error.message
@@ -182,8 +183,12 @@ export default function InspectionReportForm() {
   const hasAppliedDraftRef = useRef(false);
   const skipFirstDraftSyncRef = useRef(true);
   const { selectedJob: hydratedJob, isLoadingJob } = useJobHydration(jobId);
-  const activeJob = hydratedJob?.id === jobId ? hydratedJob : (contextSelectedJob?.id === jobId ? contextSelectedJob : null);
-
+  const activeJob =
+    hydratedJob?.id === jobId
+      ? hydratedJob
+      : contextSelectedJob?.id === jobId
+        ? contextSelectedJob
+        : null;
 
   useEffect(() => {
     if (
@@ -201,15 +206,17 @@ export default function InspectionReportForm() {
         ...offlineDraft.draft.areas.flatMap((area) => area.photoIds),
         ...offlineDraft.draft.generalPhotoIds,
       ];
-      const restoredPhotos = await restoreOfflinePhotos(photoIds).catch((error) => {
-        if (!cancelled) {
-          Alert.alert(
-            "Photos need attention",
-            `Your inspection details were restored, but some saved photos are unavailable. Please add those photos again. ${getErrorMessage(error)}`,
-          );
-        }
-        return [];
-      });
+      const restoredPhotos = await restoreOfflinePhotos(photoIds).catch(
+        (error) => {
+          if (!cancelled) {
+            Alert.alert(
+              "Photos need attention",
+              `Your inspection details were restored, but some saved photos are unavailable. Please add those photos again. ${getErrorMessage(error)}`,
+            );
+          }
+          return [];
+        },
+      );
       if (cancelled) return;
 
       const photoById = new Map(
@@ -220,7 +227,9 @@ export default function InspectionReportForm() {
           ...area,
           photos: ids
             .map((id) => photoById.get(id))
-            .filter((photo): photo is (typeof restoredPhotos)[number] => !!photo)
+            .filter(
+              (photo): photo is (typeof restoredPhotos)[number] => !!photo,
+            )
             .map((photo) => ({ ...photo, isNew: true })),
         })),
       );
@@ -412,7 +421,8 @@ export default function InspectionReportForm() {
 
       if (!jobId) return;
       const area = areas.find((item) => item.id === target);
-      const tag = target === "generic" ? GENERAL_TAG : area?.name ?? "Inspection";
+      const tag =
+        target === "generic" ? GENERAL_TAG : (area?.name ?? "Inspection");
 
       try {
         const saved = await savePhotosOffline(
@@ -540,7 +550,10 @@ export default function InspectionReportForm() {
       area?.photos.forEach((photo) => {
         if (photo.offlineId) {
           void removeSavedOfflinePhoto(photo as any).catch((error) =>
-            console.warn("Unable to remove inspection photos for N/A area:", error),
+            console.warn(
+              "Unable to remove inspection photos for N/A area:",
+              error,
+            ),
           );
         }
       });
@@ -588,7 +601,10 @@ export default function InspectionReportForm() {
             area?.photos.forEach((photo) => {
               if (photo.isNew && photo.offlineId) {
                 void removeSavedOfflinePhoto(photo as any).catch((error) =>
-                  console.warn("Unable to remove saved inspection photo:", error),
+                  console.warn(
+                    "Unable to remove saved inspection photo:",
+                    error,
+                  ),
                 );
               }
               if (!photo.isNew && photo.id && photo.storagePath) {
@@ -630,7 +646,10 @@ export default function InspectionReportForm() {
       return;
     }
     if (!user?.id) {
-      Alert.alert("Sign in required", "Sign in before submitting this inspection.");
+      Alert.alert(
+        "Sign in required",
+        "Sign in before submitting this inspection.",
+      );
       return;
     }
 
@@ -693,11 +712,7 @@ export default function InspectionReportForm() {
           startedAt,
         },
         photoIds,
-        draftId: createOfflineDraftId(
-          user.id,
-          jobId,
-          "inspection_reports",
-        ),
+        draftId: createOfflineDraftId(user.id, jobId, "inspection_reports"),
         status: "pending",
         attempts: 0,
         createdAt: new Date().toISOString(),
@@ -785,7 +800,10 @@ export default function InspectionReportForm() {
           }
         }
         if (jobId) invalidateFormDetailsCache(jobId, "inspection_reports");
-        showSuccessAndGoBack(router, `Inspection report #${reportId} was updated.`);
+        showSuccessAndGoBack(
+          router,
+          `Inspection report #${reportId} was updated.`,
+        );
       } else {
         rpcStarted = true;
         const { data, error } = await supabase
@@ -811,7 +829,10 @@ export default function InspectionReportForm() {
         for (const photo of newPhotos) {
           if (photo.offlineId) {
             await removeSavedOfflinePhoto(photo as any).catch((cleanupError) =>
-              console.warn("Inspection report saved, but a local photo could not be removed:", cleanupError),
+              console.warn(
+                "Inspection report saved, but a local photo could not be removed:",
+                cleanupError,
+              ),
             );
           }
         }
@@ -819,14 +840,20 @@ export default function InspectionReportForm() {
         submissionIdRef.current = null;
         uploadedAttachmentsRef.current = null;
         invalidateFormDetailsCache(jobId, "inspection_reports");
-        showSuccessAndGoBack(router, `Inspection report #${data} was submitted.`);
+        showSuccessAndGoBack(
+          router,
+          `Inspection report #${data} was submitted.`,
+        );
       }
     } catch (error) {
       if (!isEditing && submissionId) {
         if (rpcStarted) {
           await setPendingSubmissionStatus(submissionId, "unknown").catch(
             (recoveryError) =>
-              console.warn("Inspection upload recovery status could not be updated:", recoveryError),
+              console.warn(
+                "Inspection upload recovery status could not be updated:",
+                recoveryError,
+              ),
           );
         }
 
@@ -875,7 +902,13 @@ export default function InspectionReportForm() {
       <View className="flex-row items-center justify-between border-b border-[#E9E6F3] bg-white px-5 py-4">
         <Pressable
           className="rounded-lg border border-[#E9E6F3] bg-[#F1EEFF] px-3 py-1.5"
-          onPress={() => router.back()}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace("/");
+            }
+          }}
           disabled={isBusy}
         >
           <Text className="text-md font-medium text-[#5141A5]">← Back</Text>
@@ -1053,7 +1086,9 @@ export default function InspectionReportForm() {
                 <View className="flex-row items-center gap-2">
                   <ActivityIndicator color="#ffffff" size="small" />
                   <Text className="font-semibold text-white">
-                    {offlineDraft.isRestoring ? "Restoring draft..." : "Submitting..."}
+                    {offlineDraft.isRestoring
+                      ? "Restoring draft..."
+                      : "Submitting..."}
                   </Text>
                 </View>
               ) : (

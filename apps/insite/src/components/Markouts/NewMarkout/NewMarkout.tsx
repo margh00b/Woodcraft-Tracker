@@ -31,6 +31,7 @@ import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { enqueueOfflineSubmission } from "@/offline/submissions";
 import { createOfflineDraftId } from "@/offline/drafts";
 import { setPendingSubmissionStatus } from "@/utils/submissionRecovery";
+import { generateUUID } from "@/utils/uuid";
 
 interface MarkoutOfflineDraft {
   notes: string;
@@ -73,7 +74,8 @@ export default function NewMarkout() {
       : undefined;
 
   const { setSelectedJob } = useJob();
-  const { selectedJob: hydratedJob, isLoadingJob } = useJobHydration(validJobId);
+  const { selectedJob: hydratedJob, isLoadingJob } =
+    useJobHydration(validJobId);
   const selectedJob = hydratedJob?.id === validJobId ? hydratedJob : null;
 
   const [notes, setNotes] = useState("");
@@ -90,7 +92,7 @@ export default function NewMarkout() {
     notes: "",
     sitesuperEmail: selectedJob?.sales_orders?.sitesuper_email || "",
     photoIds: [],
-    submissionId: Crypto.randomUUID(),
+    submissionId: generateUUID(),
   });
 
   const offlineDraft = useOfflineDraft<MarkoutOfflineDraft>({
@@ -285,12 +287,14 @@ export default function NewMarkout() {
     }
 
     if (!user?.id) {
-      Alert.alert("Sign in required", "Sign in before submitting this markout.");
+      Alert.alert(
+        "Sign in required",
+        "Sign in before submitting this markout.",
+      );
       return;
     }
 
-    const submissionId =
-      offlineDraft.draft.submissionId || Crypto.randomUUID();
+    const submissionId = offlineDraft.draft.submissionId || Crypto.randomUUID();
     const photoIds = photos
       .map((photo) => photo.offlineId)
       .filter((id): id is string => !!id);
@@ -385,7 +389,10 @@ export default function NewMarkout() {
       await Promise.all(
         photos.map((photo) =>
           removeSavedOfflinePhoto(photo).catch((cleanupError) =>
-            console.warn("Markout was submitted, but a local photo could not be removed:", cleanupError),
+            console.warn(
+              "Markout was submitted, but a local photo could not be removed:",
+              cleanupError,
+            ),
           ),
         ),
       );
@@ -452,7 +459,10 @@ export default function NewMarkout() {
       } else if (activeSubmissionId && rpcStarted) {
         await setPendingSubmissionStatus(activeSubmissionId, "unknown").catch(
           (recoveryError) =>
-            console.warn("Unable to mark markout upload for recovery:", recoveryError),
+            console.warn(
+              "Unable to mark markout upload for recovery:",
+              recoveryError,
+            ),
         );
       }
 
@@ -487,7 +497,13 @@ export default function NewMarkout() {
       <View className="flex-row items-center justify-between border-b border-[#E9E6F3] bg-white px-5 py-4">
         <Pressable
           className="rounded-xl border border-[#E4DFFF] bg-[#F5F2FF] px-3 py-2"
-          onPress={() => router.back()}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace("/");
+            }
+          }}
           disabled={isBusy}
         >
           <Text className="font-semibold text-[#5141A5]">← Back</Text>
@@ -522,10 +538,11 @@ export default function NewMarkout() {
             </Text>
             <Pressable
               onPress={() => {
-                photos.forEach((photo) =>
-                  void removeSavedOfflinePhoto(photo).catch((error) =>
-                    console.warn("Unable to remove saved photo:", error),
-                  ),
+                photos.forEach(
+                  (photo) =>
+                    void removeSavedOfflinePhoto(photo).catch((error) =>
+                      console.warn("Unable to remove saved photo:", error),
+                    ),
                 );
                 setPhotos([]);
               }}

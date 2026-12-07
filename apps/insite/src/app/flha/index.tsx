@@ -21,7 +21,13 @@ export default function FlhaScreen() {
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E6F3]">
         <Pressable
           className="px-3 py-2 rounded-xl bg-[#F5F2FF] border border-[#E4DFFF]"
-          onPress={() => router.back()}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace("/");
+            }
+          }}
         >
           <Text className="text-[#5141A5] font-semibold">← Back</Text>
         </Pressable>
