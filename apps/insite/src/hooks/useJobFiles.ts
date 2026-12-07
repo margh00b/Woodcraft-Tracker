@@ -27,6 +27,7 @@ export function useJobFiles(
   const [error, setError] = useState<string | null>(null);
   const lastLoadedKey = useRef<string | null>(null);
   const requestId = useRef(0);
+  const inFlightKey = useRef<string | null>(null);
   const variantIdsCache = useRef(new Map<string, number[]>());
 
   const fetchJobFiles = useCallback(async (force = false) => {
@@ -38,9 +39,11 @@ export function useJobFiles(
     }
 
     const loadKey = String(selectedJob.id) + ":" + selectedJob.job_number + ":" + (category ?? "") + ":" + bucketName;
+    if (inFlightKey.current === loadKey) return;
     if (!force && lastLoadedKey.current === loadKey) return;
 
     const currentRequest = ++requestId.current;
+    inFlightKey.current = loadKey;
     setLoading(true);
     setError(null);
 
@@ -128,7 +131,10 @@ export function useJobFiles(
         setError(err?.message || "Failed to load job attachments");
       }
     } finally {
-      if (currentRequest === requestId.current) setLoading(false);
+      if (currentRequest === requestId.current) {
+        inFlightKey.current = null;
+        setLoading(false);
+      }
     }
   }, [
     selectedJob?.id,
