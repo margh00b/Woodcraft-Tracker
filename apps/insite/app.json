@@ -26,8 +26,8 @@
       "name": "Insite | Woodcraft Kitchen Cabinets",
       "shortName": "Insite",
       "themeColor": "#5141A5",
-      "backgroundColor": "#F1F1F7",
-      "display": "fullscreen"
+      "backgroundColor": "#F8F7FC",
+      "display": "standalone"
     },
     "plugins": [
       "expo-router",
