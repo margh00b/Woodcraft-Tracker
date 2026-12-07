@@ -240,6 +240,18 @@ export function JobProvider({ children }: { children: ReactNode }) {
       console.warn("Unable to restore cached assigned jobs:", cacheError);
     }
 
+    // Do not issue a request that is guaranteed to fail while offline.
+    // Keep the last successful list visible instead of replacing it with an error state.
+    const browserIsOffline =
+      typeof navigator !== "undefined" && navigator.onLine === false;
+    if (browserIsOffline) {
+      setIsAssignedJobsLoading(false);
+      setAssignedJobsError(
+        hasCachedJobs ? null : "No saved job list is available offline yet.",
+      );
+      return;
+    }
+
     setIsAssignedJobsLoading(!hasCachedJobs);
     setAssignedJobsError(null);
     try {
@@ -262,6 +274,10 @@ export function JobProvider({ children }: { children: ReactNode }) {
 
   const loadMoreAssignedJobs = useCallback(async () => {
     if ((role !== "markouts" && role !== "inspection") || !user || isLoadingMoreAssignedJobs || !hasMoreAssignedJobs) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setAssignedJobsError("You are offline. The jobs already saved on this device are still available.");
+      return;
+    }
     setIsLoadingMoreAssignedJobs(true);
     setAssignedJobsError(null);
     const nextOffset = assignedJobsOffset + 30;

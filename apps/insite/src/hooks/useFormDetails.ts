@@ -1,4 +1,6 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState, useCallback, useRef, useEffect } from "react";
+import { Platform } from "react-native";
 import { useSupabase } from "./useSupabase";
 
 export type FormType = "flha" | "install_reports" | "markouts" | "inspection_reports";
@@ -29,7 +31,10 @@ export function invalidateFormDetailsCache(
   formType: FormType = "flha",
 ) {
   if (jobId) {
-    formCache.delete(`${formType}_${jobId}`);
+    const suffix = `:${formType}_${jobId}`;
+    for (const key of formCache.keys()) {
+      if (key.endsWith(suffix)) formCache.delete(key);
+    }
   } else {
     formCache.clear();
   }
@@ -44,9 +49,9 @@ export function useFormDetails(
   const autoFetch = options.autoFetch ?? true;
   const staleTime = options.staleTime ?? 60000;
 
-  const { supabase } = useSupabase();
-
-  const cacheKey = jobId ? `${formType}_${jobId}` : "";
+  const { supabase, user } = useSupabase();
+  const userId = user?.id ?? "signed-out";
+  const cacheKey = jobId ? `${userId}:${formType}_${jobId}` : "";
   const initialCached = cacheKey ? formCache.get(cacheKey) : undefined;
 
   const [isLoading, setIsLoading] = useState(!initialCached && !!jobId);
@@ -83,13 +88,42 @@ export function useFormDetails(
         return [];
       }
 
-      const key = `${targetFormType}_${targetJobId}`;
-      const cached = formCache.get(key);
+      const key = `${userId}:${targetFormType}_${targetJobId}`;
+      const persistentKey = `insite:form-details:${key}`;
+      let cached = formCache.get(key);
+
+      // Restore the last successful list before attempting any network request.
+      if (!cached) {
+        try {
+          const saved = await AsyncStorage.getItem(persistentKey);
+          if (saved) {
+            const parsed = JSON.parse(saved) as FormSubmissionMeta[];
+            if (Array.isArray(parsed)) {
+              cached = { data: parsed, timestamp: 0 };
+              formCache.set(key, cached);
+              setForms(parsed);
+            }
+          }
+        } catch (storageError) {
+          console.warn("Unable to restore cached form details:", storageError);
+        }
+      }
       const isFresh = cached && Date.now() - cached.timestamp < staleTime;
 
       if (!force && isFresh) {
         setForms(cached.data);
         setIsLoading(false);
+        return cached.data;
+      }
+
+      if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.onLine === false) {
+        setIsLoading(false);
+        if (!cached) {
+          setError(new Error("You are offline and no saved reports are available on this device yet."));
+          setForms([]);
+          return [];
+        }
+        setForms(cached.data);
         return cached.data;
       }
 
@@ -139,17 +173,30 @@ export function useFormDetails(
           }),
         );
 
-        formCache.set(key, { data: formattedResults, timestamp: Date.now() });
+        const nextCache = { data: formattedResults, timestamp: Date.now() };
+        formCache.set(key, nextCache);
+        // Persist only the user's own report metadata; never cache auth or API responses.
+        void AsyncStorage.setItem(persistentKey, JSON.stringify(formattedResults)).catch((storageError) =>
+          console.warn("Unable to persist cached form details:", storageError),
+        );
         setForms(formattedResults);
         return formattedResults;
       } catch (err: any) {
         if (requestId === latestRequestId.current) {
+          const details =
+            err && typeof err === "object"
+              ? JSON.stringify(err)
+              : String(err);
           const fetchError =
-            err instanceof Error ? err : new Error(String(err));
+            err instanceof Error
+              ? err
+              : new Error(details || "Unable to load reports.");
           setError(fetchError);
-          if (!cached) {
-            setForms([]);
+          if (cached) {
+            setForms(cached.data);
+            return cached.data;
           }
+          setForms([]);
           throw fetchError;
         }
         return [];
@@ -159,7 +206,7 @@ export function useFormDetails(
         }
       }
     },
-    [supabase, formType, limit, staleTime],
+    [supabase, userId, formType, limit, staleTime],
   );
 
   fetchRef.current = fetchFormDetails;

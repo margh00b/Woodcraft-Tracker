@@ -65,7 +65,7 @@ export function syncOfflineSubmissions(
     const submissions = await listOfflineSubmissions(userId);
 
     for (const submission of submissions) {
-      if (browserIsOffline()) {
+      if (deviceIsOffline()) {
         result.skipped = true;
         break;
       }
