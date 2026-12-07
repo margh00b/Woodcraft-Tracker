@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSupabase } from "./useSupabase";
 import { JobOption } from "@/context/JobContext";
 import { JOB_DETAILS_SELECT } from "@/constants/queries";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
 export type { JobOption };
 
@@ -27,6 +28,7 @@ export function useJobSearch(
 ): UseJobSearchReturn {
   const { limit = 10, debounceMs = 300, minLength = 5 } = options;
   const { supabase, user } = useSupabase();
+  const { isOnline } = useNetworkStatus();
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [jobs, setJobs] = useState<JobOption[]>([]);
@@ -52,6 +54,21 @@ export function useJobSearch(
       setError(null);
 
       try {
+        if (!isOnline) {
+          const cacheKey = user?.id ? `insite:job-search-cache:${user.id}` : null;
+          const raw = cacheKey ? await AsyncStorage.getItem(cacheKey) : null;
+          const cached = raw ? (JSON.parse(raw) as JobOption[]) : [];
+          const cleanLower = cleanTerm.toLowerCase();
+          const results = Array.isArray(cached)
+            ? cached
+                .filter((job) => job.job_number.toLowerCase().includes(cleanLower))
+                .sort((a, b) => a.job_number.localeCompare(b.job_number))
+                .slice(0, searchLimit)
+            : [];
+          if (requestId === latestRequestId.current) setJobs(results);
+          return results;
+        }
+
         const { data, error: queryError } = await supabase
           .from("jobs")
           .select(JOB_DETAILS_SELECT)
@@ -104,7 +121,7 @@ export function useJobSearch(
         }
       }
     },
-    [supabase, limit, user?.id],
+    [supabase, limit, user?.id, isOnline],
   );
 
   const searchCachedJobs = useCallback(
