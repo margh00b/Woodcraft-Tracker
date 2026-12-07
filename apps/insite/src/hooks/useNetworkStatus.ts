@@ -3,9 +3,8 @@ import { AppState, Platform } from "react-native";
 import { supabase } from "@/lib/supabase";
 
 function readInitialOnlineStatus(): boolean {
-  if (Platform.OS !== "web") return false;
-  if (typeof navigator === "undefined") return false;
-  return navigator.onLine;
+  // Wait for the connectivity probe before enabling Supabase-backed queries.
+  return false;
 }
 
 export function useNetworkStatus() {
