@@ -71,15 +71,27 @@ export default function AppShell() {
           // Replace a temporary offline job ID after its queued report syncs.
           if (result.synced < 1 || !selectedJob) return;
 
-          const { data: refreshedJob, error } = await supabase
-            .from("jobs")
-            .select(JOB_DETAILS_SELECT)
-            .eq(selectedJob.id > 0 ? "id" : "job_number", selectedJob.id > 0 ? selectedJob.id : selectedJob.job_number)
-            .maybeSingle();
-          if (error) throw error;
+          let refreshedJob: typeof selectedJob = null;
+          if (selectedJob.id > 0) {
+            const { data, error } = await supabase
+              .from("jobs")
+              .select(JOB_DETAILS_SELECT)
+              .eq("id", selectedJob.id)
+              .maybeSingle();
+            if (error) throw error;
+            refreshedJob = data as typeof selectedJob;
+          } else {
+            const { data, error } = await supabase
+              .from("jobs")
+              .select(JOB_DETAILS_SELECT)
+              .eq("job_number", selectedJob.job_number)
+              .maybeSingle();
+            if (error) throw error;
+            refreshedJob = data as typeof selectedJob;
+          }
           if (!refreshedJob) return;
 
-          const job = refreshedJob as typeof selectedJob;
+          const job = refreshedJob;
           setSelectedJob(job);
           const baseNumber = job.job_number.split("-")[0];
           const { data: variants, error: variantsError } = await supabase
