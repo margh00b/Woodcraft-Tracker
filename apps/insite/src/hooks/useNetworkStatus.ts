@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 
 function readInitialOnlineStatus(): boolean {
   if (Platform.OS !== "web") return false;
-  if (typeof navigator === "undefined") return true;
+  if (typeof navigator === "undefined") return false;
   return navigator.onLine;
 }
 
@@ -12,40 +12,30 @@ export function useNetworkStatus() {
   const [isOnline, setIsOnline] = useState(readInitialOnlineStatus);
 
   useEffect(() => {
-    if (Platform.OS === "web") {
-      if (typeof window === "undefined") return;
-
-      const handleOnline = () => setIsOnline(true);
-      const handleOffline = () => setIsOnline(false);
-
-      window.addEventListener("online", handleOnline);
-      window.addEventListener("offline", handleOffline);
-      setIsOnline(readInitialOnlineStatus());
-
-      return () => {
-        window.removeEventListener("online", handleOnline);
-        window.removeEventListener("offline", handleOffline);
-      };
-    }
-
     let cancelled = false;
     let checking = false;
+    let interval: ReturnType<typeof setInterval> | undefined;
 
     const checkConnection = async () => {
-      if (checking) return;
+      if (checking || (Platform.OS === "web" && typeof navigator !== "undefined" && !navigator.onLine)) {
+        if (!cancelled) setIsOnline(false);
+        return;
+      }
+
       checking = true;
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 1200);
+      const timeout = setTimeout(() => controller.abort(), 2500);
 
       try {
-        // A HEAD request to Supabase's REST endpoint verifies connectivity
-        // without downloading job data or requiring an authenticated session.
-        await fetch(`${supabase.supabaseUrl}/rest/v1/`, {
+        // navigator.onLine only reports whether the device has a network
+        // interface. Verify that Supabase itself can be reached before
+        // allowing job searches, attachment loads, or queued report syncs.
+        const response = await fetch(`${supabase.supabaseUrl}/rest/v1/`, {
           method: "HEAD",
           headers: { apikey: supabase.supabaseKey },
           signal: controller.signal,
         });
-        if (!cancelled) setIsOnline(true);
+        if (!cancelled) setIsOnline(response.ok);
       } catch {
         if (!cancelled) setIsOnline(false);
       } finally {
@@ -54,15 +44,33 @@ export function useNetworkStatus() {
       }
     };
 
+    if (Platform.OS === "web") {
+      if (typeof window === "undefined") return;
+      const handleOnline = () => void checkConnection();
+      const handleOffline = () => setIsOnline(false);
+
+      window.addEventListener("online", handleOnline);
+      window.addEventListener("offline", handleOffline);
+      void checkConnection();
+      interval = setInterval(() => void checkConnection(), 10_000);
+
+      return () => {
+        cancelled = true;
+        if (interval) clearInterval(interval);
+        window.removeEventListener("online", handleOnline);
+        window.removeEventListener("offline", handleOffline);
+      };
+    }
+
     void checkConnection();
-    const interval = setInterval(() => void checkConnection(), 15_000);
+    interval = setInterval(() => void checkConnection(), 10_000);
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void checkConnection();
     });
 
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      if (interval) clearInterval(interval);
       subscription.remove();
     };
   }, []);
