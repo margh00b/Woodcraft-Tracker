@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { DeviceEventEmitter, Platform } from "react-native";
 import { JobOption } from "@/context/JobContext";
 import { useSupabase } from "./useSupabase";
 import { useNetworkStatus } from "./useNetworkStatus";
@@ -109,6 +110,22 @@ export function useJobFiles(
 
   useEffect(() => {
     fetchJobFiles();
+  }, [fetchJobFiles]);
+
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      if (typeof window === "undefined") return;
+      const handleSyncComplete = () => void fetchJobFiles();
+      window.addEventListener("insite:offline-sync-complete", handleSyncComplete);
+      return () =>
+        window.removeEventListener("insite:offline-sync-complete", handleSyncComplete);
+    }
+
+    const subscription = DeviceEventEmitter.addListener(
+      "insite:offline-sync-complete",
+      () => void fetchJobFiles(),
+    );
+    return () => subscription.remove();
   }, [fetchJobFiles]);
 
   return {
