@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import { useSupabase } from "@/hooks/useSupabase";
 import { useAssignedJobs, type MarkoutTab } from "@/hooks/useAssignedJobs";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
 export interface JobOption {
   id: number;
@@ -55,6 +56,7 @@ const JobContext = createContext<JobContextType | undefined>(undefined);
 
 export function JobProvider({ children }: { children: ReactNode }) {
   const { supabase, user, isLoading: isAuthLoading } = useSupabase();
+  const { isOnline } = useNetworkStatus();
   const role = user?.app_metadata?.role;
   const canLoadAssignedJobs = role === "installer" || role === "markouts" || role === "inspection";
 
@@ -144,6 +146,12 @@ export function JobProvider({ children }: { children: ReactNode }) {
         }
 
         if (cachedJob?.id !== jobId) cachedJob = null;
+        if (cachedJob) {
+          setSelectedJobState(cachedJob);
+          setActiveJobVariants([cachedJob]);
+        }
+        // Do not wait for a Supabase request while offline.
+        if (!isOnline) return;
         // A negative ID identifies a locally entered job awaiting server verification.
         if (jobId < 0) {
           if (cachedJob) {
@@ -206,7 +214,7 @@ export function JobProvider({ children }: { children: ReactNode }) {
     };
     void restore();
     return () => { cancelled = true; };
-  }, [isAuthLoading, user?.id, selectionStorageKey, selectionDataStorageKey, supabase]);
+  }, [isAuthLoading, user?.id, selectionStorageKey, selectionDataStorageKey, supabase, isOnline]);
   const [searchResultJob, setSearchResultJob] = useState<JobOption | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [matchingJobs, setMatchingJobs] = useState<JobOption[]>([]);
@@ -252,9 +260,7 @@ export function JobProvider({ children }: { children: ReactNode }) {
 
     // Do not issue a request that is guaranteed to fail while offline.
     // Keep the last successful list visible instead of replacing it with an error state.
-    const browserIsOffline =
-      typeof navigator !== "undefined" && navigator.onLine === false;
-    if (browserIsOffline) {
+    if (!isOnline) {
       setIsAssignedJobsLoading(false);
       setAssignedJobsError(
         hasCachedJobs ? null : "No saved job list is available offline yet.",
@@ -280,7 +286,7 @@ export function JobProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsAssignedJobsLoading(false);
     }
-  }, [supabase, user, isAuthLoading, canLoadAssignedJobs]);
+  }, [supabase, user, isAuthLoading, canLoadAssignedJobs, isOnline]);
 
   const loadMoreAssignedJobs = useCallback(async () => {
     if ((role !== "markouts" && role !== "inspection") || !user || isLoadingMoreAssignedJobs || !hasMoreAssignedJobs) return;

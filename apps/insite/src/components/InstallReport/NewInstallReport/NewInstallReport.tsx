@@ -270,14 +270,15 @@ export default function NewInstallReport() {
   ]);
 
   useEffect(() => {
-    if (recoveryStarted.current) return;
+    if (recoveryStarted.current || !isOnline) return;
 
     recoveryStarted.current = true;
 
     recoverOrphanedUploads(supabase).catch((error) => {
       console.warn("Install report recovery could not complete:", error);
+      recoveryStarted.current = false;
     });
-  }, [supabase]);
+  }, [supabase, isOnline]);
 
   const toggleChecklist = (key: ChecklistKey) => {
     setChecklist((previous) => ({

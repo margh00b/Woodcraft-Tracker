@@ -3,9 +3,11 @@ import { useSupabase } from "./useSupabase";
 import { useJob, JobOption } from "@/context/JobContext";
 import { JOB_DETAILS_SELECT } from "@/constants/queries";
 import { useActiveJobSelection } from "@/hooks/useActiveJobSelection";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
 export function useJobHydration(jobId?: number) {
   const { supabase } = useSupabase();
+  const { isOnline } = useNetworkStatus();
   const { selectedJob } = useJob();
   const { selectActiveJob } = useActiveJobSelection();
   const requestedJobId = useRef<number | null>(null);
@@ -33,7 +35,7 @@ export function useJobHydration(jobId?: number) {
     // A negative ID is a local job placeholder. Never query Supabase with it.
     // JobContext restores the locally persisted placeholder and this hook will
     // match it on the next render.
-    if (jobId < 0) {
+    if (jobId < 0 || !isOnline) {
       requestedJobId.current = null;
       setIsLoadingJob(false);
       return;
@@ -71,7 +73,7 @@ export function useJobHydration(jobId?: number) {
     return () => {
       isCancelled = true;
     };
-  }, [jobId, selectedJob?.id, supabase, selectActiveJob]);
+  }, [jobId, selectedJob?.id, supabase, selectActiveJob, isOnline]);
 
   return {
     selectedJob,

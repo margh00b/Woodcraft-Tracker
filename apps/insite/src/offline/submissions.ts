@@ -11,6 +11,8 @@ import {
 function notifyQueueChanged(): void {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("insite:offline-queue-updated"));
+  } else {
+    DeviceEventEmitter.emit("insite:offline-queue-updated");
   }
 }
 
@@ -23,7 +25,16 @@ export async function enqueueOfflineSubmission<T>(
   );
 
   if (existing) {
-    throw new Error("This submission is already waiting to sync.");
+    await putOfflineRecord("submissions", {
+      ...existing,
+      ...submission,
+      status: existing.status === "failed" ? "pending" : existing.status,
+      attempts: existing.attempts,
+      lastError: undefined,
+      updatedAt: new Date().toISOString(),
+    });
+    notifyQueueChanged();
+    return;
   }
 
   await putOfflineRecord("submissions", submission);

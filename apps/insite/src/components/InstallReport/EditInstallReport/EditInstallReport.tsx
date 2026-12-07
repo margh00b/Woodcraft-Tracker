@@ -14,6 +14,7 @@ import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 
 import { useSupabase } from "@/hooks/useSupabase";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useJobHydration } from "@/hooks/useJobHydration";
 import { KeyboardAwareContainer } from "@/components/Common/KeyboardAwareContainer/KeyboardAwareContainer";
 import {
@@ -62,6 +63,7 @@ export default function EditInstallReport({
   const router = useRouter();
   const params = useLocalSearchParams<{ jobId?: string }>();
   const { supabase, user } = useSupabase();
+  const { isOnline } = useNetworkStatus();
 
   const username =
     user?.user_metadata?.username ||
@@ -100,7 +102,7 @@ export default function EditInstallReport({
   const scrollViewRef = useRef<ScrollView>(null);
 
   useEffect(() => {
-    if (!parsedReportId || !Number.isFinite(parsedReportId)) {
+    if (!parsedReportId || !Number.isFinite(parsedReportId) || !isOnline) {
       setIsLoadingReport(false);
       return;
     }
@@ -227,7 +229,7 @@ export default function EditInstallReport({
     return () => {
       cancelled = true;
     };
-  }, [parsedReportId, supabase]);
+  }, [parsedReportId, supabase, isOnline]);
 
   const toggleChecklist = useCallback((key: ChecklistKey) => {
     setChecklist((previous) => ({

@@ -36,6 +36,7 @@ import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { enqueueOfflineSubmission } from "@/offline/submissions";
 import { createOfflineDraftId } from "@/offline/drafts";
 import { setPendingSubmissionStatus } from "@/utils/submissionRecovery";
+import { showOfflineSaved } from "@/utils/showOfflineSaved";
 
 type InspectionArea = {
   id: string;
@@ -682,6 +683,10 @@ export default function InspectionReportForm() {
     const photoIds = newPhotos
       .map((photo) => photo.offlineId)
       .filter((id): id is string => !!id);
+    if (!isEditing && photoIds.length !== newPhotos.length) {
+      Alert.alert("Photos not saved", "One or more photos are not stored for offline use. Remove and add those photos again before saving the report.");
+      return;
+    }
     const draftSnapshot: InspectionOfflineDraft = {
       areas: areas.map(({ photos, ...area }) => ({
         ...area,
@@ -719,10 +724,10 @@ export default function InspectionReportForm() {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
-      Alert.alert(
+      showOfflineSaved(
         "Saved on this device",
         "Your inspection report and photos are queued. They will be submitted when your connection returns.",
-        [{ text: "OK", onPress: () => router.back() }],
+        () => router.back(),
       );
     };
 

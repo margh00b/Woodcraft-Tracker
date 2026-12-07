@@ -54,7 +54,15 @@ export async function uploadQueuedPhotos(
       tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
     const fileName = `${category.toLowerCase()}_${cleanTag}_${submission.id}_${index}.jpg`;
     const storagePath = storagePaths[index];
-    const bytes = Platform.OS === "web" ? new Uint8Array(await photo.blob!.arrayBuffer()) : await new File(photo.fileUri!).bytes();
+    if (Platform.OS === "web" && !(photo.blob instanceof Blob)) {
+      throw new Error(`The saved photo ${photo.fileName} is missing its local image data. Your report remains queued; add the photo again and retry.`);
+    }
+    if (Platform.OS !== "web" && !photo.fileUri) {
+      throw new Error(`The saved photo ${photo.fileName} is missing its local file. Your report remains queued; add the photo again and retry.`);
+    }
+    const bytes = Platform.OS === "web"
+      ? new Uint8Array(await photo.blob!.arrayBuffer())
+      : await new File(photo.fileUri!).bytes();
 
     const { error } = await supabase.storage
       .from("job_files")

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { JobOption } from "@/context/JobContext";
 import { useSupabase } from "./useSupabase";
+import { useNetworkStatus } from "./useNetworkStatus";
 
 export interface JobAttachment {
   id: string | number;
@@ -19,14 +20,16 @@ export function useJobFiles(
   bucketName: string = "job_files",
 ) {
   const { supabase } = useSupabase();
+  const { isOnline } = useNetworkStatus();
   const [files, setFiles] = useState<JobAttachment[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchJobFiles = useCallback(async () => {
-    if (!selectedJob?.id) {
+    if (!selectedJob?.id || selectedJob.id < 0 || !isOnline) {
       setFiles([]);
       setLoading(false);
+      setError(null);
       return;
     }
 
@@ -101,6 +104,7 @@ export function useJobFiles(
     category,
     bucketName,
     supabase,
+    isOnline,
   ]);
 
   useEffect(() => {

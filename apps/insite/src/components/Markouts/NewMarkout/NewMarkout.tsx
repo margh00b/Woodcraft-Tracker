@@ -32,6 +32,7 @@ import { enqueueOfflineSubmission } from "@/offline/submissions";
 import { createOfflineDraftId } from "@/offline/drafts";
 import { setPendingSubmissionStatus } from "@/utils/submissionRecovery";
 import { generateUUID } from "@/utils/uuid";
+import { showOfflineSaved } from "@/utils/showOfflineSaved";
 
 interface MarkoutOfflineDraft {
   notes: string;
@@ -298,6 +299,10 @@ export default function NewMarkout() {
     const photoIds = photos
       .map((photo) => photo.offlineId)
       .filter((id): id is string => !!id);
+    if (photoIds.length !== photos.length) {
+      Alert.alert("Photos not saved", "One or more photos are not stored for offline use. Remove and add those photos again before saving the report.");
+      return;
+    }
     const draftSnapshot: MarkoutOfflineDraft = {
       notes,
       sitesuperEmail,
@@ -326,10 +331,10 @@ export default function NewMarkout() {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
-      Alert.alert(
+      showOfflineSaved(
         "Saved on this device",
         "Your markout and photos are queued. They will be submitted when your connection returns.",
-        [{ text: "OK", onPress: () => router.back() }],
+        () => router.back(),
       );
     };
 

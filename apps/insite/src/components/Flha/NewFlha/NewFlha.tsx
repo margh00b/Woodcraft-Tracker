@@ -27,6 +27,7 @@ import { useOfflineDraft } from "@/hooks/useOfflineDraft";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { enqueueOfflineSubmission } from "@/offline/submissions";
 import { createOfflineDraftId } from "@/offline/drafts";
+import { showOfflineSaved } from "@/utils/showOfflineSaved";
 
 interface FlhaOfflineDraft {
   hazards: Record<string, string>;
@@ -211,10 +212,10 @@ export default function NewFlha() {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
-      Alert.alert(
+      showOfflineSaved(
         "Saved on this device",
         "Your FLHA is safely queued and will be submitted automatically when your connection returns.",
-        [{ text: "OK", onPress: () => router.back() }],
+        () => router.back(),
       );
     };
 

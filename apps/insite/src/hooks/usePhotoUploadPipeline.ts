@@ -208,20 +208,31 @@ export function usePhotoUploadPipeline() {
             tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
           const fileName = `${filePrefix}_${cleanTag}_${submissionId}_${index}.jpg`;
 
-          const context = ImageManipulator.manipulate(photo.uri);
-          context.resize({ width: 1280 });
-          const image = await context.renderAsync();
-          const result = await image.saveAsync({
-            compress: 0.7,
-            format: SaveFormat.JPEG,
-          });
+          let processedUri = photo.uri;
+          if (Platform.OS === "web") {
+            try {
+              const context = ImageManipulator.manipulate(photo.uri);
+              context.resize({ width: 1280 });
+              const image = await context.renderAsync();
+              const result = await image.saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
+              processedUri = result.uri;
+            } catch (error) {
+              console.warn("Photo compression failed; saving the original local photo:", error);
+            }
+          } else {
+            const context = ImageManipulator.manipulate(photo.uri);
+            context.resize({ width: 1280 });
+            const image = await context.renderAsync();
+            const result = await image.saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
+            processedUri = result.uri;
+          }
           const offlineId = Crypto.randomUUID();
           let blob: Blob | undefined;
           let fileUri: string | undefined;
           let size = 0;
           if (Platform.OS === "web") {
-            const response = await fetch(result.uri);
-            if (!response.ok) throw new Error(`Photo #${index + 1} could not be processed.`);
+            const response = await fetch(processedUri);
+            if (!response.ok) throw new Error(`Photo #${index + 1} could not be read from local storage.`);
             blob = await response.blob();
             size = blob.size;
           } else {
@@ -229,7 +240,7 @@ export function usePhotoUploadPipeline() {
             directory.create({ idempotent: true, intermediates: true });
             const destination = new File(directory, fileName);
             if (destination.exists) destination.delete();
-            new File(result.uri).copy(destination);
+            new File(processedUri).copy(destination);
             fileUri = destination.uri;
             size = destination.size;
           }
