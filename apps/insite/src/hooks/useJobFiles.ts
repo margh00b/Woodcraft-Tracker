@@ -4,6 +4,8 @@ import { JobOption } from "@/context/JobContext";
 import { useSupabase } from "./useSupabase";
 import { useNetworkStatus } from "./useNetworkStatus";
 
+const resolvedVariantIdsByJob = new Map<string, number[]>();
+
 export interface JobAttachment {
   id: string | number;
   job_id: number;
@@ -28,7 +30,7 @@ export function useJobFiles(
   const lastLoadedKey = useRef<string | null>(null);
   const requestId = useRef(0);
   const inFlightKey = useRef<string | null>(null);
-  const variantIdsCache = useRef(new Map<string, number[]>());
+
 
   const fetchJobFiles = useCallback(async (force = false) => {
     if (!selectedJob || !Number.isSafeInteger(selectedJob.id) || selectedJob.id <= 0 || !isOnline) {
@@ -53,7 +55,7 @@ export function useJobFiles(
       if (selectedJob.job_number) {
         const baseJobNumber = selectedJob.job_number.split("-")[0].trim();
         const variantCacheKey = String(selectedJob.id) + ":" + baseJobNumber;
-        const cachedVariantIds = variantIdsCache.current.get(variantCacheKey);
+        const cachedVariantIds = resolvedVariantIdsByJob.get(variantCacheKey);
 
         if (cachedVariantIds) {
           targetJobIds = cachedVariantIds.length ? cachedVariantIds : targetJobIds;
@@ -61,14 +63,14 @@ export function useJobFiles(
           const { data: variants, error: variantError } = await supabase
             .from("jobs")
             .select("id")
-            .ilike("job_number", `${baseJobNumber}%`);
+            .or("job_number.eq." + baseJobNumber + ",job_number.like." + baseJobNumber + "-%");
 
           if (currentRequest !== requestId.current || !isOnline || selectedJob.id <= 0) return;
           if (!variantError && variants) {
             const resolvedIds = variants
               .map((variant) => variant.id)
               .filter((id): id is number => Number.isSafeInteger(id) && id > 0);
-            variantIdsCache.current.set(variantCacheKey, resolvedIds);
+            resolvedVariantIdsByJob.set(variantCacheKey, resolvedIds);
             if (resolvedIds.length > 0) targetJobIds = resolvedIds;
           }
         }
