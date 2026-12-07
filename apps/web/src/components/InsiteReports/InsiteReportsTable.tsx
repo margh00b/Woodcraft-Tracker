@@ -460,7 +460,7 @@ export default function InsiteReportsTable({
                 <Table.Tr>
                   <Table.Th w={110}>Job #</Table.Th>
                   <Table.Th>Site Address</Table.Th>
-                  <Table.Th w={160}>Submitted</Table.Th>
+                  <Table.Th w={200}>Submitted</Table.Th>
                   <Table.Th w={170}>Submitted By</Table.Th>
 
                   {hasReviewStatus && (
