@@ -10,6 +10,7 @@ import NetworkStatusBanner from "@/components/Common/NetworkStatusBanner/Network
 import OfflineQueueStatus from "@/components/Common/OfflineQueueStatus/OfflineQueueStatus";
 import OfflineStorageNotice from "@/components/Common/OfflineStorageNotice/OfflineStorageNotice";
 import { useOfflineStorageStatus } from "@/hooks/useOfflineStorageStatus";
+import { JOB_DETAILS_SELECT } from "@/constants/queries";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { syncOfflineSubmissions } from "@/offline/syncManager";
 import { createOfflineSyncHandlers } from "@/offline/handlers";
@@ -37,7 +38,13 @@ export default function AppShell() {
     Quicksand_700Bold,
   });
   const { supabase, session, user, isAuthenticated, isLoading } = useSupabase();
-  const { refreshAssignedJobs, isRestoringSelectedJob } = useJob();
+  const {
+    selectedJob,
+    setSelectedJob,
+    setActiveJobVariants,
+    refreshAssignedJobs,
+    isRestoringSelectedJob,
+  } = useJob();
   const { isOnline } = useNetworkStatus();
   const { warning: storageWarning, dismissWarning } = useOfflineStorageStatus();
 
@@ -59,13 +66,37 @@ export default function AppShell() {
     if (!session || !user?.id || !isOnline) return;
 
     const syncPendingWork = () => {
-      void syncOfflineSubmissions(
-        user.id,
-        supabase,
-        offlineSyncHandlers,
-      ).catch((error) =>
-        console.warn("Insite offline synchronization could not start:", error),
-      );
+      void syncOfflineSubmissions(user.id, supabase, offlineSyncHandlers)
+        .then(async (result) => {
+          // Replace a temporary offline job ID after its queued report syncs.
+          if (result.synced < 1 || !selectedJob || selectedJob.id >= 0) return;
+
+          const { data: refreshedJob, error } = await supabase
+            .from("jobs")
+            .select(JOB_DETAILS_SELECT)
+            .eq("job_number", selectedJob.job_number)
+            .maybeSingle();
+          if (error) throw error;
+          if (!refreshedJob) return;
+
+          const job = refreshedJob as typeof selectedJob;
+          setSelectedJob(job);
+          const baseNumber = job.job_number.split("-")[0];
+          const { data: variants, error: variantsError } = await supabase
+            .from("jobs")
+            .select(JOB_DETAILS_SELECT)
+            .or("job_number.eq." + baseNumber + ",job_number.like." + baseNumber + "-%")
+            .order("job_number", { ascending: true });
+          if (variantsError) throw variantsError;
+
+          const byId = new Map<number, typeof job>();
+          for (const variant of (variants ?? []) as typeof job[]) byId.set(variant.id, variant);
+          byId.set(job.id, job);
+          setActiveJobVariants(Array.from(byId.values()));
+        })
+        .catch((error) =>
+          console.warn("Insite offline synchronization could not start:", error),
+        );
     };
 
     syncPendingWork();
