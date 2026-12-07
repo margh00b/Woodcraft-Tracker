@@ -174,10 +174,11 @@ export default function JobSearchBar() {
             </Text>
           </View>
         )}
-        {!isOnline && hasSearched && cleanLength >= 5 && matchingJobs.length === 0 && (
+        {cleanLength >= 5 && matchingJobs.length === 0 && (
           <Pressable
             className="mt-3 items-center rounded-xl bg-[#5141A5] px-4 py-3"
             onPress={() => {
+              reset();
               const jobNumber = jobNumberInput.trim().toUpperCase();
               const [job_base_number, ...suffixParts] = jobNumber.split("-");
               const offlineJob: JobOption = {
@@ -192,7 +193,7 @@ export default function JobSearchBar() {
               setSearchQuery("");
             }}
           >
-            <Text className="font-semibold text-white">Use this job number offline</Text>
+            <Text className="font-semibold text-white">Use this job number anyway</Text>
           </Pressable>
         )}
       </View>
