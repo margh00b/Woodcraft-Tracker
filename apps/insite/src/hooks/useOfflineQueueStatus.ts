@@ -122,6 +122,14 @@ export function useOfflineQueueStatus() {
     return () => subscription.remove();
   }, [refresh, syncNow]);
 
+  // Keep retrying queued native submissions while the app is open. This lets
+  // them sync after connectivity returns without requiring an app restart.
+  useEffect(() => {
+    if (Platform.OS === "web" || pendingCount === 0) return;
+    const interval = setInterval(() => void syncNow(), 60_000);
+    return () => clearInterval(interval);
+  }, [pendingCount, syncNow]);
+
   return {
     pendingCount,
     failedCount,
