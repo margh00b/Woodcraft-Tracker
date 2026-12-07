@@ -27,6 +27,7 @@ export function useJobFiles(
   const [error, setError] = useState<string | null>(null);
   const lastLoadedKey = useRef<string | null>(null);
   const requestId = useRef(0);
+  const variantIdsCache = useRef(new Map<string, number[]>());
 
   const fetchJobFiles = useCallback(async (force = false) => {
     if (!selectedJob || !Number.isSafeInteger(selectedJob.id) || selectedJob.id <= 0 || !isOnline) {
@@ -48,18 +49,24 @@ export function useJobFiles(
 
       if (selectedJob.job_number) {
         const baseJobNumber = selectedJob.job_number.split("-")[0].trim();
+        const variantCacheKey = String(selectedJob.id) + ":" + baseJobNumber;
+        const cachedVariantIds = variantIdsCache.current.get(variantCacheKey);
 
-        if (baseJobNumber) {
+        if (cachedVariantIds) {
+          targetJobIds = cachedVariantIds.length ? cachedVariantIds : targetJobIds;
+        } else if (baseJobNumber) {
           const { data: variants, error: variantError } = await supabase
             .from("jobs")
             .select("id")
             .ilike("job_number", `${baseJobNumber}%`);
 
           if (currentRequest !== requestId.current || !isOnline || selectedJob.id <= 0) return;
-          if (!variantError && variants && variants.length > 0) {
-            targetJobIds = variants
+          if (!variantError && variants) {
+            const resolvedIds = variants
               .map((variant) => variant.id)
               .filter((id): id is number => Number.isSafeInteger(id) && id > 0);
+            variantIdsCache.current.set(variantCacheKey, resolvedIds);
+            if (resolvedIds.length > 0) targetJobIds = resolvedIds;
           }
         }
       }
