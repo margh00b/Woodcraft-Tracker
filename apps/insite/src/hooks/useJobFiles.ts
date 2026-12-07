@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { DeviceEventEmitter, Platform } from "react-native";
 import { JobOption } from "@/context/JobContext";
 import { useSupabase } from "./useSupabase";
@@ -25,8 +25,10 @@ export function useJobFiles(
   const [files, setFiles] = useState<JobAttachment[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const lastLoadedKey = useRef<string | null>(null);
+  const requestId = useRef(0);
 
-  const fetchJobFiles = useCallback(async () => {
+  const fetchJobFiles = useCallback(async (force = false) => {
     if (!selectedJob || !Number.isSafeInteger(selectedJob.id) || selectedJob.id <= 0 || !isOnline) {
       setFiles([]);
       setLoading(false);
@@ -34,6 +36,10 @@ export function useJobFiles(
       return;
     }
 
+    const loadKey = String(selectedJob.id) + ":" + selectedJob.job_number + ":" + (category ?? "") + ":" + bucketName;
+    if (!force && lastLoadedKey.current === loadKey) return;
+
+    const currentRequest = ++requestId.current;
     setLoading(true);
     setError(null);
 
@@ -49,7 +55,7 @@ export function useJobFiles(
             .select("id")
             .ilike("job_number", `${baseJobNumber}%`);
 
-          if (!isOnline || selectedJob.id <= 0) return;
+          if (currentRequest !== requestId.current || !isOnline || selectedJob.id <= 0) return;
           if (!variantError && variants && variants.length > 0) {
             targetJobIds = variants
               .map((variant) => variant.id)
@@ -106,12 +112,16 @@ export function useJobFiles(
         };
       });
 
+      if (currentRequest !== requestId.current) return;
       setFiles(formattedFiles);
+      lastLoadedKey.current = loadKey;
     } catch (err: any) {
-      console.error("Error fetching job attachments:", err);
-      setError(err?.message || "Failed to load job attachments");
+      if (currentRequest === requestId.current) {
+        console.error("Error fetching job attachments:", err);
+        setError(err?.message || "Failed to load job attachments");
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   }, [
     selectedJob?.id,
@@ -123,13 +133,16 @@ export function useJobFiles(
   ]);
 
   useEffect(() => {
-    fetchJobFiles();
+    void fetchJobFiles();
+    return () => {
+      requestId.current += 1;
+    };
   }, [fetchJobFiles]);
 
   useEffect(() => {
     if (Platform.OS === "web") {
       if (typeof window === "undefined") return;
-      const handleSyncComplete = () => void fetchJobFiles();
+      const handleSyncComplete = () => void fetchJobFiles(true);
       window.addEventListener("insite:offline-sync-complete", handleSyncComplete);
       return () =>
         window.removeEventListener("insite:offline-sync-complete", handleSyncComplete);
@@ -137,7 +150,7 @@ export function useJobFiles(
 
     const subscription = DeviceEventEmitter.addListener(
       "insite:offline-sync-complete",
-      () => void fetchJobFiles(),
+      () => void fetchJobFiles(true),
     );
     return () => subscription.remove();
   }, [fetchJobFiles]);
