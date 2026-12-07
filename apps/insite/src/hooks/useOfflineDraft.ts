@@ -51,7 +51,7 @@ export function useOfflineDraft<T>({
     enabled &&
     !!userId &&
     Number.isSafeInteger(jobId) &&
-    (jobId ?? 0) > 0;
+    (jobId ?? 0) !== 0;
 
   const draftId =
     canPersist && userId && jobId

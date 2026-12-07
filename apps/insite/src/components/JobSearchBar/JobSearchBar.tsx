@@ -6,7 +6,7 @@ import {
   Pressable,
   ActivityIndicator,
 } from "react-native";
-import { useJob } from "@/context/JobContext";
+import { useJob, type JobOption } from "@/context/JobContext";
 import { useJobSearch } from "@/hooks/useJobSearch";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
@@ -122,7 +122,7 @@ export default function JobSearchBar() {
         className="h-12 rounded-xl border border-[#E9E6F3] bg-[#F8F7FC] px-3 text-base font-semibold text-[#211A48]"
         placeholder="Enter job number..."
         placeholderTextColor="#A6A3BB"
-        keyboardType="number-pad"
+        keyboardType="default"
         returnKeyType="search"
         value={jobNumberInput}
         onChangeText={(text) => {
@@ -166,11 +166,34 @@ export default function JobSearchBar() {
               {matchingJobs.length > 0 ? "✓" : "!"}
             </Text>
             <Text className={`flex-1 text-sm ${matchingJobs.length > 0 ? "text-emerald-800" : "text-amber-800"}`}>
-              {matchingJobs.length > 0
+              {matchingJobs.length > 0 && matchingJobs[0].id > 0
                 ? "Found a previously searched job saved on this device. Select it below to continue offline."
-                : "This job is not in this device's saved search history. Connect and search for it once before using it offline."}
+                : matchingJobs.length > 0
+                  ? "This job number was entered manually and has not been verified. Select it below to continue; it will be checked when you reconnect."
+                  : "This number has not been verified on this device. You can still create the report now; it will be checked when you reconnect."}
             </Text>
           </View>
+        )}
+        {!isOnline && hasSearched && cleanLength >= 5 && matchingJobs.length === 0 && (
+          <Pressable
+            className="mt-3 items-center rounded-xl bg-[#5141A5] px-4 py-3"
+            onPress={() => {
+              const jobNumber = jobNumberInput.trim().toUpperCase();
+              const [job_base_number, ...suffixParts] = jobNumber.split("-");
+              const offlineJob: JobOption = {
+                id: -Date.now(),
+                job_number: jobNumber,
+                job_base_number,
+                job_suffix: suffixParts.length ? suffixParts.join("-") : null,
+              };
+              setMatchingJobs([offlineJob]);
+              setSearchResultJob(offlineJob);
+              // Clear the last search term so reconnecting triggers a real server lookup.
+              setSearchQuery("");
+            }}
+          >
+            <Text className="font-semibold text-white">Use this job number offline</Text>
+          </Pressable>
         )}
       </View>
     </View>

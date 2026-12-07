@@ -21,6 +21,8 @@ export function useActiveJobSelection() {
       // Update immediately so navigation never points at a stale active job.
       setSelectedJob(job);
       setActiveJobVariants([job]);
+      // Negative IDs are local placeholders, verified during queue synchronization.
+      if (job.id < 0) return;
 
       try {
         const { data, error } = await supabase

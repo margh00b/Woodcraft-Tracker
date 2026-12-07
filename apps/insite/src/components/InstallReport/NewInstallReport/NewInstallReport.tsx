@@ -97,7 +97,7 @@ export default function NewInstallReport() {
   const parsedJobId = params.jobId ? Number(params.jobId) : undefined;
 
   const validJobId =
-    parsedJobId !== undefined && Number.isFinite(parsedJobId) && parsedJobId > 0
+    parsedJobId !== undefined && Number.isSafeInteger(parsedJobId) && parsedJobId !== 0
       ? parsedJobId
       : undefined;
 
@@ -589,7 +589,7 @@ export default function NewInstallReport() {
     setIsSubmitting(true);
 
     try {
-      if (!isOnline) {
+      if (!isOnline || selectedJob.id < 0) {
         await saveForLater();
         return;
       }

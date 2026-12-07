@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { AppState, DeviceEventEmitter, Platform } from "react-native";
 import { useSupabase } from "@/hooks/useSupabase";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { listOfflineSubmissions } from "@/offline/submissions";
@@ -21,14 +21,6 @@ export function useOfflineQueueStatus() {
   const [lastResult, setLastResult] = useState<OfflineSyncResult | null>(null);
 
   const refresh = useCallback(async () => {
-    if (Platform.OS !== "web") {
-      setPendingCount(0);
-      setFailedCount(0);
-      setFirstError(null);
-      setIsSyncing(false);
-      return;
-    }
-
     if (!user?.id) {
       setPendingCount(0);
       setFailedCount(0);
@@ -60,7 +52,7 @@ export function useOfflineQueueStatus() {
   }, [user?.id, isOnline]);
 
   const syncNow = useCallback(async () => {
-    if (Platform.OS !== "web" || !user?.id || !isOnline || isSyncing) return;
+    if (!user?.id || !isOnline || isSyncing) return;
 
     setIsSyncing(true);
     try {
@@ -84,9 +76,17 @@ export function useOfflineQueueStatus() {
   }, [refresh]);
 
   useEffect(() => {
-    if (Platform.OS !== "web" || typeof window === "undefined") return;
-
     const handleQueueChange = () => void refresh();
+
+    if (Platform.OS !== "web") {
+      const subscription = DeviceEventEmitter.addListener(
+        "insite:offline-queue-updated",
+        handleQueueChange,
+      );
+      return () => subscription.remove();
+    }
+    if (typeof window === "undefined") return;
+
     window.addEventListener(
       "insite:offline-queue-updated",
       handleQueueChange,
@@ -101,6 +101,26 @@ export function useOfflineQueueStatus() {
       window.removeEventListener("focus", handleQueueChange);
     };
   }, [refresh]);
+
+  // Automatically send pending reports as soon as the browser reports a
+  // connection. Failed items remain available for an explicit retry.
+  useEffect(() => {
+    if (!isOnline || pendingCount === 0 || pendingCount <= failedCount || isSyncing) return;
+    void syncNow();
+  }, [isOnline, pendingCount, failedCount, isSyncing, syncNow]);
+
+  // Native platforms do not expose navigator.onLine. Retry when Insite returns
+  // to the foreground, which also covers reconnecting while the app was paused.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void refresh();
+        void syncNow();
+      }
+    });
+    return () => subscription.remove();
+  }, [refresh, syncNow]);
 
   return {
     pendingCount,

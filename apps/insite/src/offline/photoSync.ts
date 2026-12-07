@@ -12,6 +12,7 @@ import {
 export async function uploadQueuedPhotos(
   submission: OfflineSubmission,
   supabase: SupabaseClient,
+  verifiedJobId: number = submission.jobId,
 ): Promise<AttachmentPayload[]> {
   const attachments: AttachmentPayload[] = [];
   const photos = await Promise.all(
@@ -40,7 +41,7 @@ export async function uploadQueuedPhotos(
     const tag = photo.tag || category;
     const cleanTag = tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
     const fileName = `${category.toLowerCase()}_${cleanTag}_${submission.id}_${index}.jpg`;
-    return `${submission.jobId}/${category}/${submission.id}/${fileName}`;
+    return `${verifiedJobId}/${category}/${submission.id}/${fileName}`;
   });
 
   await createPendingSubmission(submission.id, storagePaths);

@@ -69,7 +69,7 @@ export default function NewMarkout() {
 
   const parsedJobId = params.jobId ? Number(params.jobId) : undefined;
   const validJobId =
-    parsedJobId !== undefined && Number.isFinite(parsedJobId) && parsedJobId > 0
+    parsedJobId !== undefined && Number.isSafeInteger(parsedJobId) && parsedJobId !== 0
       ? parsedJobId
       : undefined;
 
@@ -308,6 +308,7 @@ export default function NewMarkout() {
       notes: notes.trim() || null,
       sitesuperEmail: sitesuperEmail.trim() || null,
       submittedBy: username,
+      jobNumber: selectedJob.job_number,
     };
 
     const saveForLater = async () => {
@@ -337,7 +338,7 @@ export default function NewMarkout() {
     let rpcStarted = false;
 
     try {
-      if (!isOnline) {
+      if (!isOnline || selectedJob.id < 0) {
         await saveForLater();
         return;
       }

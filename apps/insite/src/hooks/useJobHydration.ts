@@ -30,6 +30,15 @@ export function useJobHydration(jobId?: number) {
       return;
     }
 
+    // A negative ID is a local job placeholder. Never query Supabase with it.
+    // JobContext restores the locally persisted placeholder and this hook will
+    // match it on the next render.
+    if (jobId < 0) {
+      requestedJobId.current = null;
+      setIsLoadingJob(false);
+      return;
+    }
+
     // Avoid starting the same hydration request again on a context rerender.
     if (requestedJobId.current === jobId) return;
     requestedJobId.current = jobId;

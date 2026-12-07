@@ -1,3 +1,4 @@
+import { DeviceEventEmitter } from "react-native";
 import {
   deleteOfflineRecord,
   getOfflineRecordsByUser,

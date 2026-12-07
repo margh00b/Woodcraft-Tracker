@@ -10,6 +10,7 @@ interface QueuedFlhaPayload {
   hazards: Record<string, unknown>;
   acknowledgement: boolean;
   submittedBy: string;
+  jobNumber: string;
 }
 
 interface QueuedInstallPayload {
@@ -22,12 +23,14 @@ interface QueuedInspectionPayload {
   details: Record<string, unknown>;
   submittedBy: string;
   startedAt: string;
+  jobNumber: string;
 }
 
 interface QueuedMarkoutPayload {
   notes: string | null;
   sitesuperEmail: string | null;
   submittedBy: string;
+  jobNumber: string;
 }
 
 async function assertQueueOwner(
@@ -44,6 +47,29 @@ async function assertQueueOwner(
       "Sign in with the account that saved this report before synchronizing it.",
     );
   }
+}
+
+async function resolveVerifiedJobId(
+  supabase: SupabaseClient,
+  submission: OfflineSubmission,
+  jobNumber?: string,
+): Promise<number> {
+  const cleanJobNumber = jobNumber?.trim();
+  if (cleanJobNumber) {
+    const { data, error } = await supabase.from("jobs").select("id, job_number").eq("job_number", cleanJobNumber).maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      throw new Error("Job number \"" + cleanJobNumber + "\" was not found. This report and its photos are still saved on this device. Check the number and retry when connected.");
+    }
+    return data.id;
+  }
+  // Backward compatibility for reports queued by earlier app versions.
+  if (submission.jobId > 0) {
+    const { data, error } = await supabase.from("jobs").select("id").eq("id", submission.jobId).maybeSingle();
+    if (error) throw error;
+    if (data) return data.id;
+  }
+  throw new Error("This queued report has no verifiable job number. Its local copy and photos have been kept.");
 }
 
 async function findExistingReport(
@@ -104,6 +130,7 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
       supabase: SupabaseClient,
     ) => {
       await assertQueueOwner(supabase, submission);
+      const verifiedJobId = await resolveVerifiedJobId(supabase, submission, submission.payload.jobNumber);
       if (!submission.payload.acknowledgement) {
         throw new Error("The FLHA safety acknowledgement is required.");
       }
@@ -119,7 +146,7 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
         const { data, error } = await (
           supabase.schema("insite") as any
         ).rpc("submit_flha_report", {
-          p_job_id: submission.jobId,
+          p_job_id: verifiedJobId,
           p_hazards: submission.payload.hazards,
           p_acknowledgement: submission.payload.acknowledgement,
           p_submitted_by: submission.payload.submittedBy,
@@ -133,9 +160,9 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
         reportId = data;
       }
 
-      invalidateFormDetailsCache(submission.jobId, "flha");
+      invalidateFormDetailsCache(verifiedJobId, "flha");
       if (existingId == null && reportId != null) {
-        void notifyFlhaReport(supabase, reportId, submission.jobId);
+        void notifyFlhaReport(supabase, reportId, verifiedJobId);
       }
     },
 
@@ -144,6 +171,7 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
       supabase: SupabaseClient,
     ) => {
       await assertQueueOwner(supabase, submission);
+      const verifiedJobId = await resolveVerifiedJobId(supabase, submission, submission.payload.jobNumber);
       let reportId = await findExistingReport(
         supabase,
         "install_reports",
@@ -152,12 +180,12 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
       const shouldSendEmail = reportId == null;
 
       if (reportId == null) {
-        const attachments = await uploadQueuedPhotos(submission, supabase);
+        const attachments = await uploadQueuedPhotos(submission, supabase, verifiedJobId);
         await assertQueueOwner(supabase, submission);
         const { data, error } = await supabase
           .schema("insite")
           .rpc("submit_install_report", {
-            p_job_id: submission.jobId,
+            p_job_id: verifiedJobId,
             p_details: submission.payload.details,
             p_submitted_by: submission.payload.submittedBy,
             p_idempotency_key: submission.id,
@@ -171,11 +199,11 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
         reportId = data;
       }
 
-      invalidateFormDetailsCache(submission.jobId, "install_reports");
+      invalidateFormDetailsCache(verifiedJobId, "install_reports");
       if (shouldSendEmail) {
         await sendBestEffortEmail(supabase, "/api/emails/installReport", {
           reportId: String(reportId),
-          jobId: String(submission.jobId),
+          jobId: String(verifiedJobId),
           jobNumber: submission.payload.jobNumber,
         });
       }
@@ -186,6 +214,7 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
       supabase: SupabaseClient,
     ) => {
       await assertQueueOwner(supabase, submission);
+      const verifiedJobId = await resolveVerifiedJobId(supabase, submission, submission.payload.jobNumber);
       const existingId = await findExistingReport(
         supabase,
         "inspection_reports",
@@ -193,12 +222,12 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
       );
 
       if (existingId == null) {
-        const attachments = await uploadQueuedPhotos(submission, supabase);
+        const attachments = await uploadQueuedPhotos(submission, supabase, verifiedJobId);
         await assertQueueOwner(supabase, submission);
         const { data, error } = await supabase
           .schema("insite")
           .rpc("submit_inspection_report", {
-            p_job_id: submission.jobId,
+            p_job_id: verifiedJobId,
             p_details: submission.payload.details,
             p_submitted_by: submission.payload.submittedBy,
             p_idempotency_key: submission.id,
@@ -212,7 +241,7 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
         }
       }
 
-      invalidateFormDetailsCache(submission.jobId, "inspection_reports");
+      invalidateFormDetailsCache(verifiedJobId, "inspection_reports");
     },
 
     markouts: async (
@@ -220,6 +249,7 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
       supabase: SupabaseClient,
     ) => {
       await assertQueueOwner(supabase, submission);
+      const verifiedJobId = await resolveVerifiedJobId(supabase, submission, submission.payload.jobNumber);
       let reportId = await findExistingReport(
         supabase,
         "markouts",
@@ -228,12 +258,12 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
       const shouldSendEmail = reportId == null;
 
       if (reportId == null) {
-        const attachments = await uploadQueuedPhotos(submission, supabase);
+        const attachments = await uploadQueuedPhotos(submission, supabase, verifiedJobId);
         await assertQueueOwner(supabase, submission);
         const { data, error } = await supabase
           .schema("insite")
           .rpc("submit_markout", {
-            p_job_id: submission.jobId,
+            p_job_id: verifiedJobId,
             p_details: { notes: submission.payload.notes },
             p_sitesuper_email: submission.payload.sitesuperEmail,
             p_submitted_by: submission.payload.submittedBy,
@@ -248,7 +278,7 @@ export function createOfflineSyncHandlers(): OfflineSyncHandlers {
         reportId = data;
       }
 
-      invalidateFormDetailsCache(submission.jobId, "markouts");
+      invalidateFormDetailsCache(verifiedJobId, "markouts");
       if (shouldSendEmail) {
         await sendBestEffortEmail(supabase, "/api/emails/markouts", {
           markoutId: String(reportId),

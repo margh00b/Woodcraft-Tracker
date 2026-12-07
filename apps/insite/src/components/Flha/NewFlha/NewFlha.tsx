@@ -193,6 +193,7 @@ export default function NewFlha() {
       hazards: buildHazardsPayload(),
       acknowledgement,
       submittedBy: username,
+      jobNumber: selectedJob.job_number,
     };
 
     const saveForLater = async () => {
@@ -220,7 +221,7 @@ export default function NewFlha() {
     try {
       setIsSubmitting(true);
 
-      if (!isOnline) {
+      if (!isOnline || selectedJob.id < 0) {
         await saveForLater();
         return;
       }

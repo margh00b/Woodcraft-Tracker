@@ -710,6 +710,7 @@ export default function InspectionReportForm() {
           details,
           submittedBy: username,
           startedAt,
+          jobNumber: activeJob?.job_number ?? "",
         },
         photoIds,
         draftId: createOfflineDraftId(user.id, jobId, "inspection_reports"),
@@ -729,7 +730,7 @@ export default function InspectionReportForm() {
     let rpcStarted = false;
 
     try {
-      if (!isEditing && !isOnline) {
+      if (!isEditing && (!isOnline || jobId < 0)) {
         await saveForLater();
         return;
       }

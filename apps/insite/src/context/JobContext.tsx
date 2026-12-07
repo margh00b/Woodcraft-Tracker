@@ -135,7 +135,7 @@ export function JobProvider({ children }: { children: ReactNode }) {
 
         if (!savedId) return;
         const jobId = Number(savedId);
-        if (!Number.isSafeInteger(jobId) || jobId <= 0) {
+        if (!Number.isSafeInteger(jobId) || jobId === 0) {
           await AsyncStorage.multiRemove([
             selectionStorageKey,
             ...(selectionDataStorageKey ? [selectionDataStorageKey] : []),
@@ -144,6 +144,16 @@ export function JobProvider({ children }: { children: ReactNode }) {
         }
 
         if (cachedJob?.id !== jobId) cachedJob = null;
+        // A negative ID identifies a locally entered job awaiting server verification.
+        if (jobId < 0) {
+          if (cachedJob) {
+            setSelectedJobState(cachedJob);
+            setActiveJobVariants([cachedJob]);
+          } else {
+            await AsyncStorage.multiRemove([selectionStorageKey, ...(selectionDataStorageKey ? [selectionDataStorageKey] : [])]);
+          }
+          return;
+        }
 
         const { data, error } = await supabase
           .from("jobs")
