@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { ActivityIndicator, DeviceEventEmitter, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Stack, useRouter, useSegments } from "expo-router";
 
@@ -69,12 +69,12 @@ export default function AppShell() {
       void syncOfflineSubmissions(user.id, supabase, offlineSyncHandlers)
         .then(async (result) => {
           // Replace a temporary offline job ID after its queued report syncs.
-          if (result.synced < 1 || !selectedJob || selectedJob.id >= 0) return;
+          if (result.synced < 1 || !selectedJob) return;
 
           const { data: refreshedJob, error } = await supabase
             .from("jobs")
             .select(JOB_DETAILS_SELECT)
-            .eq("job_number", selectedJob.job_number)
+            .eq(selectedJob.id > 0 ? "id" : "job_number", selectedJob.id > 0 ? selectedJob.id : selectedJob.job_number)
             .maybeSingle();
           if (error) throw error;
           if (!refreshedJob) return;
@@ -93,6 +93,11 @@ export default function AppShell() {
           for (const variant of (variants ?? []) as typeof job[]) byId.set(variant.id, variant);
           byId.set(job.id, job);
           setActiveJobVariants(Array.from(byId.values()));
+          if (Platform.OS === "web" && typeof window !== "undefined") {
+            window.dispatchEvent(new Event("insite:offline-sync-complete"));
+          } else {
+            DeviceEventEmitter.emit("insite:offline-sync-complete");
+          }
         })
         .catch((error) =>
           console.warn("Insite offline synchronization could not start:", error),
@@ -114,7 +119,7 @@ export default function AppShell() {
       window.removeEventListener("focus", syncPendingWork);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [session, user?.id, supabase, isOnline]);
+  }, [session, user?.id, supabase, isOnline, selectedJob, setSelectedJob, setActiveJobVariants]);
 
   useEffect(() => {
     if (
