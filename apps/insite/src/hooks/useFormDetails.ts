@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Platform } from "react-native";
+import { DeviceEventEmitter, Platform } from "react-native";
 import { useSupabase } from "./useSupabase";
 import { listOfflineSubmissions } from "@/offline/submissions";
 
@@ -144,6 +144,16 @@ export function useFormDetails(
         );
       };
 
+      // Locally entered jobs have no server ID. Show their queued reports
+      // directly from device storage without querying Supabase with a placeholder.
+      if (targetJobId < 0) {
+        const visibleReports = await getVisibleReports([]);
+        setForms(visibleReports);
+        setError(null);
+        setIsLoading(false);
+        return visibleReports;
+      }
+
       const isFresh = cached && Date.now() - cached.timestamp < staleTime;
 
       if (!force && isFresh) {
@@ -266,10 +276,19 @@ export function useFormDetails(
   }, [jobId, autoFetch]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !jobId) return;
+    if (!jobId) return;
     const refreshPendingReports = () => {
       fetchRef.current?.(jobId, formType, true)?.catch(() => {});
     };
+
+    if (Platform.OS !== "web") {
+      const subscription = DeviceEventEmitter.addListener(
+        "insite:offline-queue-updated",
+        refreshPendingReports,
+      );
+      return () => subscription.remove();
+    }
+    if (typeof window === "undefined") return;
     window.addEventListener("insite:offline-queue-updated", refreshPendingReports);
     return () =>
       window.removeEventListener(
