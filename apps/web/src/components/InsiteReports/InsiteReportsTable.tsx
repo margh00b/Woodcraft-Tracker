@@ -84,7 +84,13 @@ export default function InsiteReportsTable({
   const hasReviewStatus =
     reportType === "install_reports" || reportType === "inspection_reports";
   const updateStatus = useMutation({
-    mutationFn: async ({ reportId, status }: { reportId: number; status: InsiteReportStatus }) => {
+    mutationFn: async ({
+      reportId,
+      status,
+    }: {
+      reportId: number;
+      status: InsiteReportStatus;
+    }) => {
       if (!hasReviewStatus || !reportType) {
         throw new Error("Review status is not available for this report type.");
       }
@@ -97,11 +103,17 @@ export default function InsiteReportsTable({
     onSuccess: async () => {
       setStatusError(null);
       if (reportType) {
-        await queryClient.invalidateQueries({ queryKey: ["insite-reports", reportType] });
+        await queryClient.invalidateQueries({
+          queryKey: ["insite-reports", reportType],
+        });
       }
     },
     onError: (error) => {
-      setStatusError(error instanceof Error ? error.message : "Unable to update report status.");
+      setStatusError(
+        error instanceof Error
+          ? error.message
+          : "Unable to update report status.",
+      );
     },
   });
   const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize));
@@ -354,7 +366,7 @@ export default function InsiteReportsTable({
                 <Table.Th w={220}>Submitted</Table.Th>
                 <Table.Th w={220}>Submitted by</Table.Th>
                 {hasReviewStatus && <Table.Th w={160}>Review status</Table.Th>}
-                {showAttachments && <Table.Th w={120}>Attachments</Table.Th>
+                {showAttachments && <Table.Th w={120}>Attachments</Table.Th>}
                 <Table.Th w={110}>Action</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -402,7 +414,10 @@ export default function InsiteReportsTable({
                         disabled={updateStatus.isPending}
                         onChange={(value) => {
                           if (value === "unprocessed" || value === "reviewed") {
-                            updateStatus.mutate({ reportId: report.id, status: value });
+                            updateStatus.mutate({
+                              reportId: report.id,
+                              status: value,
+                            });
                           }
                         }}
                       />
