@@ -27,7 +27,7 @@ export function useJobFiles(
   const [error, setError] = useState<string | null>(null);
 
   const fetchJobFiles = useCallback(async () => {
-    if (!selectedJob?.id || selectedJob.id < 0 || !isOnline) {
+    if (!selectedJob || !Number.isSafeInteger(selectedJob.id) || selectedJob.id <= 0 || !isOnline) {
       setFiles([]);
       setLoading(false);
       setError(null);
@@ -49,10 +49,24 @@ export function useJobFiles(
             .select("id")
             .ilike("job_number", `${baseJobNumber}%`);
 
+          if (!isOnline || selectedJob.id <= 0) return;
           if (!variantError && variants && variants.length > 0) {
-            targetJobIds = variants.map((v) => v.id);
+            targetJobIds = variants
+              .map((variant) => variant.id)
+              .filter((id): id is number => Number.isSafeInteger(id) && id > 0);
           }
         }
+      }
+
+      // Never send temporary offline IDs to job_attachments. This second
+      // guard also protects against a job changing while variants are loading.
+      if (
+        !isOnline ||
+        targetJobIds.length === 0 ||
+        targetJobIds.some((id) => !Number.isSafeInteger(id) || id <= 0)
+      ) {
+        setFiles([]);
+        return;
       }
 
       let query = supabase
