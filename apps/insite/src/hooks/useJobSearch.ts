@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSupabase } from "./useSupabase";
 import { JobOption } from "@/context/JobContext";
 import { JOB_DETAILS_SELECT } from "@/constants/queries";
@@ -17,6 +18,7 @@ export interface UseJobSearchReturn {
   error: Error | null;
   jobs: JobOption[];
   reset: () => void;
+  searchCachedJobs: (searchTerm: string, limit?: number) => Promise<JobOption[]>;
 }
 
 export function useJobSearch(
@@ -24,7 +26,7 @@ export function useJobSearch(
   options: UseJobSearchOptions = {},
 ): UseJobSearchReturn {
   const { limit = 10, debounceMs = 300, minLength = 5 } = options;
-  const { supabase } = useSupabase();
+  const { supabase, user } = useSupabase();
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [jobs, setJobs] = useState<JobOption[]>([]);
@@ -67,6 +69,25 @@ export function useJobSearch(
 
         const results = (data as JobOption[]) || [];
         setJobs(results);
+
+        // Cache successful searches for offline selection on this device.
+        if (user?.id && results.length > 0) {
+          const cacheKey = `insite:job-search-cache:${user.id}`;
+          void AsyncStorage.getItem(cacheKey)
+            .then((raw) => {
+              const cached = raw ? (JSON.parse(raw) as JobOption[]) : [];
+              const byId = new Map<number, JobOption>();
+              for (const job of cached) byId.set(job.id, job);
+              for (const job of results) byId.set(job.id, job);
+              return AsyncStorage.setItem(
+                cacheKey,
+                JSON.stringify(Array.from(byId.values()).slice(-300)),
+              );
+            })
+            .catch((cacheError) =>
+              console.warn("Unable to cache searched jobs for offline use:", cacheError),
+            );
+        }
         return results;
       } catch (err: any) {
         if (requestId === latestRequestId.current) {
@@ -83,7 +104,23 @@ export function useJobSearch(
         }
       }
     },
-    [supabase, limit],
+    [supabase, limit, user?.id],
+  );
+
+  const searchCachedJobs = useCallback(
+    async (searchTerm: string, searchLimit = limit): Promise<JobOption[]> => {
+      if (!user?.id) return [];
+      const raw = await AsyncStorage.getItem(`insite:job-search-cache:${user.id}`);
+      if (!raw) return [];
+      const cached = JSON.parse(raw) as JobOption[];
+      const cleanTerm = searchTerm.trim().toLowerCase();
+      if (!cleanTerm || !Array.isArray(cached)) return [];
+      return cached
+        .filter((job) => job.job_number.toLowerCase().includes(cleanTerm))
+        .sort((a, b) => a.job_number.localeCompare(b.job_number))
+        .slice(0, searchLimit);
+    },
+    [limit, user?.id],
   );
 
   useEffect(() => {
@@ -124,5 +161,6 @@ export function useJobSearch(
     error,
     jobs,
     reset,
+    searchCachedJobs,
   };
 }

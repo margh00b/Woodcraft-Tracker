@@ -11,7 +11,7 @@ import { useJobSearch } from "@/hooks/useJobSearch";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
 export default function JobSearchBar() {
-  const { searchJobs, isSearching, reset } = useJobSearch();
+  const { searchJobs, searchCachedJobs, isSearching, reset } = useJobSearch();
   const { isOnline } = useNetworkStatus();
   const {
     searchResultJob,
@@ -43,8 +43,27 @@ export default function JobSearchBar() {
     }
 
     if (!isOnline) {
-      setHasSearched(true);
-      return;
+      let cancelled = false;
+      setHasSearched(false);
+      searchCachedJobs(cleanInput)
+        .then((results) => {
+          if (cancelled) return;
+          setMatchingJobs(results);
+          setSearchResultJob(results.length > 0 ? results[0] : null);
+          setSearchQuery(cleanInput);
+          setHasSearched(true);
+        })
+        .catch((error) => {
+          console.warn("Unable to search saved jobs offline:", error);
+          if (cancelled) return;
+          setMatchingJobs([]);
+          setSearchResultJob(null);
+          setSearchQuery(cleanInput);
+          setHasSearched(true);
+        });
+      return () => {
+        cancelled = true;
+      };
     }
 
     if (cleanInput === searchQuery) {
@@ -70,7 +89,7 @@ export default function JobSearchBar() {
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [jobNumberInput, isOnline]);
+  }, [jobNumberInput, isOnline, searchCachedJobs]);
 
   const cleanLength = jobNumberInput.trim().length;
 
@@ -141,11 +160,15 @@ export default function JobSearchBar() {
             </View>
           )}
 
-        {!isOnline && cleanLength >= 5 && (
-          <View className="flex-row items-start rounded-xl border border-amber-200 bg-amber-50 p-3">
-            <Text className="mr-2 text-sm font-bold text-amber-700">!</Text>
-            <Text className="flex-1 text-sm text-amber-800">
-              Job search needs an internet connection. You can still open a job already saved on this device.
+        {!isOnline && cleanLength >= 5 && hasSearched && (
+          <View className={`flex-row items-start rounded-xl border p-3 ${matchingJobs.length > 0 ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}>
+            <Text className={`mr-2 text-sm font-bold ${matchingJobs.length > 0 ? "text-emerald-700" : "text-amber-700"}`}>
+              {matchingJobs.length > 0 ? "✓" : "!"}
+            </Text>
+            <Text className={`flex-1 text-sm ${matchingJobs.length > 0 ? "text-emerald-800" : "text-amber-800"}`}>
+              {matchingJobs.length > 0
+                ? "Found a previously searched job saved on this device. Select it below to continue offline."
+                : "This job is not in this device's saved search history. Connect and search for it once before using it offline."}
             </Text>
           </View>
         )}
