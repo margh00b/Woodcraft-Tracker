@@ -12,6 +12,7 @@ import {
   Loader,
   Paper,
   ScrollArea,
+  Select,
   Stack,
   Table,
   Text,
@@ -34,7 +35,12 @@ import {
 import type {
   InsiteReport,
   InsiteReportFilters,
+  InsiteReportStatus,
+  InsiteReportType,
 } from "@/hooks/useInsiteReports";
+import { useSupabase } from "@/hooks/useSupabase";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { formatDate } from "@/utils/installationReportUtils";
 
 type InsiteReportsTableProps = {
@@ -52,6 +58,7 @@ type InsiteReportsTableProps = {
   onPaginationChange: (pagination: PaginationState) => void;
   onSelectReport: (report: InsiteReport) => void;
   showAttachments?: boolean;
+  reportType?: InsiteReportType;
 };
 
 export default function InsiteReportsTable({
@@ -69,9 +76,38 @@ export default function InsiteReportsTable({
   onPaginationChange,
   onSelectReport,
   showAttachments = true,
+  reportType,
 }: InsiteReportsTableProps) {
+  const { supabase } = useSupabase();
+  const queryClient = useQueryClient();
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const hasReviewStatus =
+    reportType === "install_reports" || reportType === "inspection_reports";
+  const updateStatus = useMutation({
+    mutationFn: async ({ reportId, status }: { reportId: number; status: InsiteReportStatus }) => {
+      if (!hasReviewStatus || !reportType) {
+        throw new Error("Review status is not available for this report type.");
+      }
+      const { error } = await (supabase.schema("insite") as any)
+        .from(reportType)
+        .update({ status })
+        .eq("id", reportId);
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      setStatusError(null);
+      if (reportType) {
+        await queryClient.invalidateQueries({ queryKey: ["insite-reports", reportType] });
+      }
+    },
+    onError: (error) => {
+      setStatusError(error instanceof Error ? error.message : "Unable to update report status.");
+    },
+  });
   const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize));
-  const hasFilters = Object.values(filters).some(Boolean);
+  const hasFilters = Object.entries(filters).some(([key, value]) =>
+    key === "status" ? value !== "all" : Boolean(value),
+  );
   const normalizedReportLabel =
     reportLabel.toLowerCase() === "installation report"
       ? "Installation Report"
@@ -88,6 +124,7 @@ export default function InsiteReportsTable({
       installer: "",
       createdFrom: "",
       createdTo: "",
+      status: "all",
     });
     onPaginationChange({ ...pagination, pageIndex: 0 });
   };
@@ -174,6 +211,20 @@ export default function InsiteReportsTable({
                 }
               />
 
+              {hasReviewStatus && (
+                <Select
+                  size="xs"
+                  label="Review status"
+                  value={filters.status}
+                  data={[
+                    { value: "all", label: "All statuses" },
+                    { value: "unprocessed", label: "Unprocessed" },
+                    { value: "reviewed", label: "Reviewed" },
+                  ]}
+                  onChange={(value) => updateFilter("status", value ?? "all")}
+                />
+              )}
+
               <DatePickerInput
                 size="xs"
                 type="range"
@@ -217,6 +268,12 @@ export default function InsiteReportsTable({
       </Box>
 
       <Divider />
+
+      {statusError && (
+        <Alert color="red" title="Status update failed" m="md">
+          {statusError}
+        </Alert>
+      )}
 
       {isLoading ? (
         <Center style={{ flex: 1, minHeight: 220 }}>
@@ -296,7 +353,8 @@ export default function InsiteReportsTable({
                 <Table.Th>Address</Table.Th>
                 <Table.Th w={220}>Submitted</Table.Th>
                 <Table.Th w={220}>Submitted by</Table.Th>
-                {showAttachments && <Table.Th w={120}>Attachments</Table.Th>}
+                {hasReviewStatus && <Table.Th w={160}>Review status</Table.Th>}
+                {showAttachments && <Table.Th w={120}>Attachments</Table.Th>
                 <Table.Th w={110}>Action</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -329,6 +387,27 @@ export default function InsiteReportsTable({
                       {report.submitted_by || "—"}
                     </Text>
                   </Table.Td>
+
+                  {hasReviewStatus && (
+                    <Table.Td>
+                      <Select
+                        size="xs"
+                        w={140}
+                        value={report.status}
+                        data={[
+                          { value: "unprocessed", label: "Unprocessed" },
+                          { value: "reviewed", label: "Reviewed" },
+                        ]}
+                        aria-label={`Review status for report ${report.id}`}
+                        disabled={updateStatus.isPending}
+                        onChange={(value) => {
+                          if (value === "unprocessed" || value === "reviewed") {
+                            updateStatus.mutate({ reportId: report.id, status: value });
+                          }
+                        }}
+                      />
+                    </Table.Td>
+                  )}
 
                   {showAttachments && (
                     <Table.Td>

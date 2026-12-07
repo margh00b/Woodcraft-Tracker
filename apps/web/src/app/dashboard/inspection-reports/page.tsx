@@ -89,6 +89,7 @@ function InspectionReportsContent() {
       />
       <InsiteReportsTable
         reportLabel="Inspection Report"
+        reportType="inspection_reports"
         jobId={jobId}
         reports={query.data?.reports ?? []}
         total={query.data?.count ?? 0}

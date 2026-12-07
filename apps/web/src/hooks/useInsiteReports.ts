@@ -21,7 +21,10 @@ export type InsiteReport = {
   job_number: string | null;
   address: string | null;
   attachment_count: number;
+  status: InsiteReportStatus;
 };
+
+export type InsiteReportStatus = "unprocessed" | "reviewed";
 
 export type InsiteReportFilters = {
   jobNumber: string;
@@ -29,6 +32,7 @@ export type InsiteReportFilters = {
   installer: string;
   createdFrom: string;
   createdTo: string;
+  status: "all" | InsiteReportStatus;
 };
 
 export const emptyInsiteReportFilters: InsiteReportFilters = {
@@ -37,6 +41,7 @@ export const emptyInsiteReportFilters: InsiteReportFilters = {
   installer: "",
   createdFrom: "",
   createdTo: "",
+  status: "all",
 };
 
 const attachmentColumns: Record<InsiteReportType, string | null> = {
@@ -130,7 +135,9 @@ export function useInsiteReports({
         .select(
           type === "flha"
             ? "id, job_id, hazards, acknowledgement, submitted_by, created_at, updated_at"
-            : "id, job_id, details, submitted_by, created_at, updated_at",
+            : type === "install_reports" || type === "inspection_reports"
+              ? "id, job_id, details, submitted_by, created_at, updated_at, status"
+              : "id, job_id, details, submitted_by, created_at, updated_at",
           { count: "exact" },
         )
         .order("created_at", { ascending: false })
@@ -142,6 +149,13 @@ export function useInsiteReports({
 
       if (matchingJobIds !== null) {
         query = query.in("job_id", matchingJobIds);
+      }
+
+      if (
+        filters.status !== "all" &&
+        (type === "install_reports" || type === "inspection_reports")
+      ) {
+        query = query.eq("status", filters.status);
       }
 
       if (filters.installer.trim()) {
@@ -273,6 +287,7 @@ export function useInsiteReports({
             job_number: jobNumber == null ? null : String(jobNumber),
             address: addressByJobId.get(report.job_id) ?? null,
             attachment_count: attachmentCounts.get(report.id) ?? 0,
+            status: report.status === "reviewed" ? "reviewed" : "unprocessed",
           } as InsiteReport;
         }),
         count: count ?? 0,

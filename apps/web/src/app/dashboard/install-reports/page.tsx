@@ -88,6 +88,7 @@ function InstallationReportsContent() {
 
       <InsiteReportsTable
         reportLabel="Installation Report"
+        reportType="install_reports"
         jobId={jobId}
         reports={reports}
         total={reportsQuery.data?.count ?? 0}
