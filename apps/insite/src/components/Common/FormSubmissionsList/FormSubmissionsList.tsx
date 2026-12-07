@@ -51,7 +51,7 @@ export function FormSubmissionsList({
     );
   }
 
-  if (error) {
+  if (error && reports.length === 0) {
     return (
       <View className="rounded-xl border border-rose-200 bg-rose-50 p-4">
         <Text className="text-sm font-semibold text-rose-700">
@@ -85,34 +85,56 @@ export function FormSubmissionsList({
     <View style={{ marginBottom: insets.bottom + 10 }}>
       {reports.map((item) => (
         <Pressable
-          key={item.id.toString()}
-          onPress={() => onSelectReport?.(item.id)}
+          key={item.localSubmissionId ?? item.id.toString()}
+          onPress={() => {
+            if (!item.localSubmissionId) onSelectReport?.(item.id);
+          }}
+          disabled={!!item.localSubmissionId}
           className="mb-3 rounded-xl border border-[#E9E6F3] bg-white p-4 shadow-sm active:bg-[#F8F7FC]"
         >
           <View className="mb-3 flex-row items-center justify-between">
             <View className="rounded-md border border-[#E9E6F3] bg-[#F5F2FF] px-2.5 py-1">
               <Text className="text-sm font-bold text-[#211A48]">
-                {itemLabel} #{item.id}
+                {item.localSubmissionId ? `${itemLabel} · Offline` : `${itemLabel} #${item.id}`}
               </Text>
             </View>
 
             <View className="items-end">
-              <Text className="text-[10px] font-medium uppercase tracking-wider text-[#A6A3BB]">
-                Submitted By
-              </Text>
-              <Text
-                className="text-sm font-semibold text-[#211A48]"
-                numberOfLines={1}
-              >
-                {item.submitted_by || "Unknown"}
-              </Text>
+              {item.localSubmissionId ? (
+                <View
+                  className={`rounded-full px-2.5 py-1 ${item.offlineStatus === "failed" ? "bg-rose-50" : "bg-amber-50"}`}
+                >
+                  <Text
+                    className={`text-[10px] font-bold ${item.offlineStatus === "failed" ? "text-rose-700" : "text-amber-700"}`}
+                  >
+                    {item.offlineStatus === "failed"
+                      ? "Needs attention"
+                      : item.offlineStatus === "uploading" ||
+                          item.offlineStatus === "submitting"
+                        ? "Syncing"
+                        : "Pending sync"}
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <Text className="text-[10px] font-medium uppercase tracking-wider text-[#A6A3BB]">
+                    Submitted By
+                  </Text>
+                  <Text
+                    className="text-sm font-semibold text-[#211A48]"
+                    numberOfLines={1}
+                  >
+                    {item.submitted_by || "Unknown"}
+                  </Text>
+                </>
+              )}
             </View>
           </View>
 
           <View className="flex-row items-center justify-between border-t border-[#F1F1F7] pt-2">
             <View>
               <Text className="mb-0.5 text-[10px] font-medium uppercase tracking-wider text-[#A6A3BB]">
-                Created
+                {item.localSubmissionId ? "Saved locally" : "Created"}
               </Text>
               <Text className="text-sm font-medium text-[#68677D]">
                 {item.created_at
@@ -144,6 +166,11 @@ export function FormSubmissionsList({
               </View>
             )}
           </View>
+          {item.localSubmissionId && item.offlineError ? (
+            <Text className="mt-2 text-xs leading-4 text-rose-600">
+              {item.offlineError}
+            </Text>
+          ) : null}
         </Pressable>
       ))}
     </View>

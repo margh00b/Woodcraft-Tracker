@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Platform } from "react-native";
 import { useSupabase } from "./useSupabase";
+import { listOfflineSubmissions } from "@/offline/submissions";
 
 export type FormType = "flha" | "install_reports" | "markouts" | "inspection_reports";
 
@@ -13,6 +14,9 @@ export interface FormSubmissionMeta {
   updated_at: string;
   form_type: FormType;
   started_at?: string;
+  localSubmissionId?: string;
+  offlineStatus?: "pending" | "uploading" | "submitting" | "failed";
+  offlineError?: string;
 }
 
 export interface UseFormDetailsOptions {
@@ -108,23 +112,56 @@ export function useFormDetails(
           console.warn("Unable to restore cached form details:", storageError);
         }
       }
+      const getVisibleReports = async (serverReports: FormSubmissionMeta[]) => {
+        const queued = await listOfflineSubmissions(userId).catch((queueError) => {
+          console.warn("Unable to read pending reports for this list:", queueError);
+          return [];
+        });
+        const pendingReports: FormSubmissionMeta[] = queued
+          .filter(
+            (submission) =>
+              submission.jobId === targetJobId &&
+              submission.formType === targetFormType,
+          )
+          .map((submission, index) => ({
+            id: -(Date.parse(submission.createdAt) + index + 1),
+            job_id: submission.jobId,
+            submitted_by:
+              (submission.payload as { submittedBy?: string })?.submittedBy ||
+              "You",
+            created_at: submission.createdAt,
+            updated_at: submission.updatedAt || submission.createdAt,
+            form_type: targetFormType,
+            localSubmissionId: submission.id,
+            offlineStatus: submission.status,
+            offlineError: submission.lastError,
+          }));
+
+        return [...pendingReports, ...serverReports].sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime(),
+        );
+      };
+
       const isFresh = cached && Date.now() - cached.timestamp < staleTime;
 
       if (!force && isFresh) {
-        setForms(cached.data);
+        const visibleReports = await getVisibleReports(cached.data);
+        setForms(visibleReports);
         setIsLoading(false);
-        return cached.data;
+        return visibleReports;
       }
 
       if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.onLine === false) {
-        setIsLoading(false);
-        if (!cached) {
+        const visibleReports = await getVisibleReports(cached?.data ?? []);
+        if (!cached && visibleReports.length === 0) {
           setError(new Error("You are offline and no saved reports are available on this device yet."));
           setForms([]);
           return [];
         }
-        setForms(cached.data);
-        return cached.data;
+        setForms(visibleReports);
+        return visibleReports;
       }
 
       const requestId = ++latestRequestId.current;
@@ -179,8 +216,9 @@ export function useFormDetails(
         void AsyncStorage.setItem(persistentKey, JSON.stringify(formattedResults)).catch((storageError) =>
           console.warn("Unable to persist cached form details:", storageError),
         );
-        setForms(formattedResults);
-        return formattedResults;
+        const visibleReports = await getVisibleReports(formattedResults);
+        setForms(visibleReports);
+        return visibleReports;
       } catch (err: any) {
         if (requestId === latestRequestId.current) {
           const details =
@@ -192,11 +230,9 @@ export function useFormDetails(
               ? err
               : new Error(details || "Unable to load reports.");
           setError(fetchError);
-          if (cached) {
-            setForms(cached.data);
-            return cached.data;
-          }
-          setForms([]);
+          const visibleReports = await getVisibleReports(cached?.data ?? []);
+          setForms(visibleReports);
+          if (visibleReports.length > 0) return visibleReports;
           throw fetchError;
         }
         return [];
@@ -228,6 +264,19 @@ export function useFormDetails(
 
     fetchRef.current?.(jobId)?.catch(() => {});
   }, [jobId, autoFetch]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !jobId) return;
+    const refreshPendingReports = () => {
+      fetchRef.current?.(jobId, formType, true)?.catch(() => {});
+    };
+    window.addEventListener("insite:offline-queue-updated", refreshPendingReports);
+    return () =>
+      window.removeEventListener(
+        "insite:offline-queue-updated",
+        refreshPendingReports,
+      );
+  }, [jobId, formType]);
 
   return {
     forms,
