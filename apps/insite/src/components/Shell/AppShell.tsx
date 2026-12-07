@@ -42,19 +42,21 @@ export default function AppShell() {
   const { warning: storageWarning, dismissWarning } = useOfflineStorageStatus();
 
   useEffect(() => {
-    if (Platform.OS !== "web" || !user?.id) return;
+    if (!user?.id) return;
 
     void cleanupOrphanedOfflinePhotos(user.id).catch((error) =>
       console.warn("Unable to clean up old offline photos:", error),
     );
-    void recoverOrphanedUploads(supabase).catch((error) =>
-      console.warn("Unable to recover old photo uploads:", error),
-    );
+    if (Platform.OS === "web") {
+      void recoverOrphanedUploads(supabase).catch((error) =>
+        console.warn("Unable to recover old photo uploads:", error),
+      );
+    }
 
   }, [user?.id, supabase]);
 
   useEffect(() => {
-    if (Platform.OS !== "web" || !session || !user?.id || !isOnline) return;
+    if (!session || !user?.id || !isOnline) return;
 
     const syncPendingWork = () => {
       void syncOfflineSubmissions(

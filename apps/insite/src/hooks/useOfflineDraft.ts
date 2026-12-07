@@ -1,4 +1,3 @@
-import { Platform } from "react-native";
 import {
   useCallback,
   useEffect,
@@ -49,7 +48,6 @@ export function useOfflineDraft<T>({
   draftRef.current = draft;
 
   const canPersist =
-    Platform.OS === "web" &&
     enabled &&
     !!userId &&
     Number.isSafeInteger(jobId) &&

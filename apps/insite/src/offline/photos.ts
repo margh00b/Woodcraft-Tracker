@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import { Directory, File, Paths } from "expo-file-system";
 import { listOfflineDrafts } from "@/offline/drafts";
 import { listOfflineSubmissions } from "@/offline/submissions";
 import {
@@ -11,10 +13,11 @@ import {
 export async function saveOfflinePhoto(
   photo: OfflinePhoto,
 ): Promise<void> {
-  if (!(photo.blob instanceof Blob) || photo.blob.size === 0) {
+  if (Platform.OS === "web") {
+    if (!(photo.blob instanceof Blob) || photo.blob.size === 0) throw new Error("The selected photo could not be saved for offline use.");
+  } else if (!photo.fileUri || photo.size <= 0) {
     throw new Error("The selected photo could not be saved for offline use.");
   }
-
   await putOfflineRecord("photos", photo);
 }
 
@@ -31,7 +34,20 @@ export async function listOfflinePhotos(
 }
 
 export async function removeOfflinePhoto(id: string): Promise<void> {
+  const photo = await readOfflinePhoto(id);
+  if (Platform.OS !== "web" && photo?.fileUri) {
+    try { const file = new File(photo.fileUri); if (file.exists) file.delete(); } catch (error) { console.warn("Unable to remove a saved offline photo file:", error); }
+  }
   await deleteOfflineRecord("photos", id);
+}
+
+export async function persistNativeOfflinePhoto(sourceUri: string, fileName: string): Promise<string> {
+  const directory = new Directory(Paths.document, "insite-offline-photos");
+  directory.create({ idempotent: true, intermediates: true });
+  const destination = new File(directory, fileName);
+  if (destination.exists) destination.delete();
+  new File(sourceUri).copy(destination);
+  return destination.uri;
 }
 
 

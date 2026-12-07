@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import { File } from "expo-file-system";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AttachmentPayload } from "@/types/markout";
 import type { OfflineSubmission } from "@/offline/database";
@@ -24,7 +26,7 @@ export async function uploadQueuedPhotos(
           "A photo needed by this submission is missing from this device. Keep the draft and add the photo again.",
         );
       }
-      if (photo.blob.size === 0 || photo.blob.size > 5 * 1024 * 1024) {
+      if (photo.size <= 0 || photo.size > 5 * 1024 * 1024) {
         throw new Error(
           `${photo.fileName} is empty or exceeds the 5MB photo limit.`,
         );
@@ -51,7 +53,7 @@ export async function uploadQueuedPhotos(
       tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "photo";
     const fileName = `${category.toLowerCase()}_${cleanTag}_${submission.id}_${index}.jpg`;
     const storagePath = storagePaths[index];
-    const bytes = new Uint8Array(await photo.blob.arrayBuffer());
+    const bytes = Platform.OS === "web" ? new Uint8Array(await photo.blob!.arrayBuffer()) : await new File(photo.fileUri!).bytes();
 
     const { error } = await supabase.storage
       .from("job_files")
@@ -70,7 +72,7 @@ export async function uploadQueuedPhotos(
       file_name: fileName,
       file_path: storagePath,
       file_type: photo.mimeType || "image/jpeg",
-      file_size: photo.size || photo.blob.size,
+      file_size: photo.size,
       category,
       file_tag: tag,
     });

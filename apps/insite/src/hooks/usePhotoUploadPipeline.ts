@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import * as Crypto from "expo-crypto";
-import { File } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useSupabase } from "./useSupabase";
 import {
@@ -84,7 +84,7 @@ export function usePhotoUploadPipeline() {
             let fileSize: number;
             let bytes: Uint8Array;
 
-            if (Platform.OS === "web" && task.offlineId) {
+            if (task.offlineId) {
               const storedPhoto = await readOfflinePhoto(task.offlineId);
               if (
                 !storedPhoto ||
@@ -95,8 +95,8 @@ export function usePhotoUploadPipeline() {
                   `Photo #${task.index + 1} is no longer available on this device.`,
                 );
               }
-              fileSize = storedPhoto.blob.size;
-              bytes = new Uint8Array(await storedPhoto.blob.arrayBuffer());
+              fileSize = storedPhoto.size;
+              bytes = Platform.OS === "web" ? new Uint8Array(await storedPhoto.blob!.arrayBuffer()) : await new File(storedPhoto.fileUri!).bytes();
             } else {
               const context = ImageManipulator.manipulate(task.uri);
               context.resize({ width: 1280 });
@@ -187,9 +187,6 @@ export function usePhotoUploadPipeline() {
       photos: UploadablePhoto[],
       options: PhotoUploadOptions = {},
     ): Promise<{ submissionId: string; photos: SavedOfflinePhoto[] }> => {
-      if (Platform.OS !== "web") {
-        throw new Error("Offline photo storage is currently available in the Insite PWA.");
-      }
       if (!user?.id) {
         throw new Error("Sign in before saving photos for offline use.");
       }
@@ -218,39 +215,37 @@ export function usePhotoUploadPipeline() {
             compress: 0.7,
             format: SaveFormat.JPEG,
           });
-          const response = await fetch(result.uri);
-
-          if (!response.ok) {
-            throw new Error(`Photo #${index + 1} could not be processed.`);
+          const offlineId = Crypto.randomUUID();
+          let blob: Blob | undefined;
+          let fileUri: string | undefined;
+          let size = 0;
+          if (Platform.OS === "web") {
+            const response = await fetch(result.uri);
+            if (!response.ok) throw new Error(`Photo #${index + 1} could not be processed.`);
+            blob = await response.blob();
+            size = blob.size;
+          } else {
+            const directory = new Directory(Paths.document, "insite-offline-photos");
+            directory.create({ idempotent: true, intermediates: true });
+            const destination = new File(directory, fileName);
+            if (destination.exists) destination.delete();
+            new File(result.uri).copy(destination);
+            fileUri = destination.uri;
+            size = destination.size;
           }
-
-          const blob = await response.blob();
-          if (!Number.isFinite(blob.size) || blob.size <= 0) {
-            throw new Error(`Photo #${index + 1} is empty or unreadable.`);
-          }
-          if (blob.size > 5 * 1024 * 1024) {
+          if (!Number.isFinite(size) || size <= 0) throw new Error(`Photo #${index + 1} is empty or unreadable.`);
+          if (size > 5 * 1024 * 1024) {
+            if (fileUri) { const savedFile = new File(fileUri); if (savedFile.exists) savedFile.delete(); }
             throw new Error(`Photo #${index + 1} exceeds the 5MB size limit.`);
           }
-
-          const offlineId = Crypto.randomUUID();
           await saveOfflinePhoto({
-            id: offlineId,
-            userId: user.id,
-            jobId,
-            blob,
-            mimeType: "image/jpeg",
-            fileName,
-            category,
-            tag,
-            size: blob.size,
+            id: offlineId, userId: user.id, jobId, blob, fileUri,
+            mimeType: "image/jpeg", fileName, category, tag, size,
             createdAt: new Date().toISOString(),
           });
-
           savedPhotos.push({
-            uri: URL.createObjectURL(blob),
-            mimeType: "image/jpeg",
-            tag,
-            offlineId,
+            uri: Platform.OS === "web" ? URL.createObjectURL(blob!) : fileUri!,
+            mimeType: "image/jpeg", tag, offlineId,
           });
           setUploadProgress({ current: index + 1, total: photos.length });
         }
@@ -260,7 +255,7 @@ export function usePhotoUploadPipeline() {
         await Promise.all(
           savedPhotos.map(async (photo) => {
             await removeOfflinePhoto(photo.offlineId);
-            URL.revokeObjectURL(photo.uri);
+            if (Platform.OS === "web") URL.revokeObjectURL(photo.uri);
           }),
         );
         throw error;
@@ -285,7 +280,7 @@ export function usePhotoUploadPipeline() {
           }
 
           return {
-            uri: URL.createObjectURL(photo.blob),
+            uri: Platform.OS === "web" ? URL.createObjectURL(photo.blob!) : photo.fileUri!,
             mimeType: photo.mimeType,
             tag: photo.tag,
             offlineId: photo.id,

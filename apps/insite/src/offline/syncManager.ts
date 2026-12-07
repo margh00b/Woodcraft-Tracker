@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   removeOfflineDraft,
@@ -27,8 +28,8 @@ export interface OfflineSyncResult {
 
 const activeSyncs = new Map<string, Promise<OfflineSyncResult>>();
 
-function browserIsOffline(): boolean {
-  return typeof navigator !== "undefined" && navigator.onLine === false;
+function deviceIsOffline(): boolean {
+  return Platform.OS === "web" && typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
 export function syncOfflineSubmissions(
@@ -46,7 +47,7 @@ export function syncOfflineSubmissions(
       skipped: false,
     };
 
-    if (browserIsOffline()) {
+    if (deviceIsOffline()) {
       result.skipped = true;
       return result;
     }
