@@ -277,6 +277,23 @@ export default function InsiteReportsTable({
             </Group>
           </Stack>
         )}
+
+        {jobId !== null && hasReviewStatus && (
+          <Group justify="flex-end">
+            <Select
+              size="xs"
+              w={180}
+              label="Review status"
+              value={filters.status}
+              data={[
+                { value: "all", label: "All statuses" },
+                { value: "unprocessed", label: "Unprocessed" },
+                { value: "reviewed", label: "Reviewed" },
+              ]}
+              onChange={(value) => updateFilter("status", value ?? "all")}
+            />
+          </Group>
+        )}
       </Box>
 
       <Divider />
