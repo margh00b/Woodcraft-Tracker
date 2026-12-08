@@ -173,6 +173,7 @@ export function useJobFiles(
     void fetchJobFiles();
     return () => {
       requestId.current += 1;
+      inFlightKey.current = null;
     };
   }, [fetchJobFiles]);
 
