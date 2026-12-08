@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { DeviceEventEmitter, Platform } from "react-native";
 import { JobOption } from "@/context/JobContext";
 import { useSupabase } from "./useSupabase";
-import { useNetworkStatus } from "./useNetworkStatus";
+import { markNetworkOffline, useNetworkStatus } from "./useNetworkStatus";
 
 const resolvedVariantIdsByJob = new Map<string, number[]>();
 
@@ -33,7 +33,18 @@ export function useJobFiles(
 
 
   const fetchJobFiles = useCallback(async (force = false) => {
-    if (!selectedJob || !Number.isSafeInteger(selectedJob.id) || selectedJob.id <= 0 || !isOnline) {
+    const browserIsOffline =
+      Platform.OS === "web" &&
+      typeof navigator !== "undefined" &&
+      navigator.onLine === false;
+
+    if (
+      !selectedJob ||
+      !Number.isSafeInteger(selectedJob.id) ||
+      selectedJob.id <= 0 ||
+      !isOnline ||
+      browserIsOffline
+    ) {
       setFiles([]);
       setLoading(false);
       setError(null);
@@ -129,8 +140,19 @@ export function useJobFiles(
       lastLoadedKey.current = loadKey;
     } catch (err: any) {
       if (currentRequest === requestId.current) {
-        console.error("Error fetching job attachments:", err);
-        setError(err?.message || "Failed to load job attachments");
+        const message = String(err?.message ?? err ?? "");
+        const isNetworkFailure =
+          err instanceof TypeError ||
+          /failed to fetch|network request failed|load failed|networkerror/i.test(message);
+
+        if (isNetworkFailure) {
+          markNetworkOffline();
+          setFiles([]);
+          setError(null);
+        } else {
+          console.error("Error fetching job attachments:", err);
+          setError(message || "Failed to load job attachments");
+        }
       }
     } finally {
       if (currentRequest === requestId.current) {
