@@ -52,7 +52,7 @@ export function useNetworkStatus() {
         });
         if (!cancelled) publishNetworkStatus(response.ok);
       } catch {
-        if (!cancelled) setIsOnline(false);
+        if (!cancelled) publishNetworkStatus(false);
       } finally {
         clearTimeout(timeout);
         checking = false;
