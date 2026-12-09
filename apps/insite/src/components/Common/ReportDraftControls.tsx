@@ -9,7 +9,12 @@ type Props = {
   disabled?: boolean;
 };
 
-export function ReportDraftControls({ status, isRestoring, onSave, disabled = false }: Props) {
+export function ReportDraftControls({
+  status,
+  isRestoring,
+  onSave,
+  disabled = false,
+}: Props) {
   const saving = status === "saving";
   const saved = status === "saved";
   const failed = status === "error";
@@ -29,10 +34,10 @@ export function ReportDraftControls({ status, isRestoring, onSave, disabled = fa
     : saving
       ? "Saving your report on this device..."
       : saved
-        ? "Your report is safely saved on this device. It will continue saving automatically every 5 seconds."
+        ? "Your report is safely saved on this device. It will continue saving automatically every 10 seconds."
         : failed
           ? "Your report could not be saved. Check your device storage and tap the button to retry."
-          : "Your report is saved automatically every 5 seconds.";
+          : "Your report is saved automatically every 10 seconds.";
 
   const feedbackColor = saved ? "#16803D" : failed ? "#B42318" : "#5141A5";
 
@@ -44,7 +49,9 @@ export function ReportDraftControls({ status, isRestoring, onSave, disabled = fa
         style={{ borderColor: feedbackColor }}
         className="items-center rounded-xl border bg-white p-3"
       >
-        <Text style={{ color: feedbackColor }} className="font-bold">{label}</Text>
+        <Text style={{ color: feedbackColor }} className="font-bold">
+          {label}
+        </Text>
       </Pressable>
       <Text
         style={{ color: saved ? "#16803D" : failed ? "#B42318" : "#85849A" }}

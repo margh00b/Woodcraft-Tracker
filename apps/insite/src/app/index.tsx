@@ -106,7 +106,7 @@ export default function HomeScreen() {
     () => (isScheduledJobsUser ? groupedJobs : []),
     [groupedJobs, isScheduledJobsUser],
   );
-  const tabs: ScheduledTab[] = ["All", "Today", "This Week"];
+  const tabs: ScheduledTab[] = ["Today", "This Week", "All"];
 
   return (
     <View className="flex-1 bg-slate-50">

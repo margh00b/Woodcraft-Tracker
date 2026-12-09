@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
-import { clearLocalReportDraft, loadLocalReportDraft, saveLocalReportDraft } from "@/utils/localReportDrafts";
+import {
+  clearLocalReportDraft,
+  loadLocalReportDraft,
+  saveLocalReportDraft,
+} from "@/utils/localReportDrafts";
 
-export type ReportDraftStatus = "restoring" | "ready" | "saving" | "saved" | "error";
+export type ReportDraftStatus =
+  | "restoring"
+  | "ready"
+  | "saving"
+  | "saved"
+  | "error";
 
 type UseReportDraftOptions<T> = {
   userId?: string;
@@ -21,11 +30,12 @@ export function useReportDraft<T>({
   value,
   onRestore,
   enabled = true,
-  intervalMs = 5000,
+  intervalMs = 10000,
 }: UseReportDraftOptions<T>) {
-  const draftId = userId && Number.isSafeInteger(jobId) && (jobId ?? 0) > 0
-    ? [userId, jobId, reportType, "new"].join(":")
-    : null;
+  const draftId =
+    userId && Number.isSafeInteger(jobId) && (jobId ?? 0) > 0
+      ? [userId, jobId, reportType, "new"].join(":")
+      : null;
   const [status, setStatus] = useState<ReportDraftStatus>("restoring");
   const [isRestoring, setIsRestoring] = useState(true);
   const latestValueRef = useRef(value);
@@ -46,12 +56,18 @@ export function useReportDraft<T>({
   enabledRef.current = enabled && !!draftId && !discardedRef.current;
 
   const saveNow = useCallback(async () => {
-    if (!draftId || !enabledRef.current || !readyRef.current || savingRef.current) return;
+    if (
+      !draftId ||
+      !enabledRef.current ||
+      !readyRef.current ||
+      savingRef.current
+    )
+      return;
     savingRef.current = true;
     setStatus("saving");
-    const operation = writeRef.current.catch(() => undefined).then(() =>
-      saveLocalReportDraft(draftId, latestValueRef.current),
-    );
+    const operation = writeRef.current
+      .catch(() => undefined)
+      .then(() => saveLocalReportDraft(draftId, latestValueRef.current));
     writeRef.current = operation;
     try {
       await operation;
@@ -75,37 +91,54 @@ export function useReportDraft<T>({
       setStatus("ready");
       return;
     }
-    void loadLocalReportDraft<T>(draftId).then(saved => {
-      if (cancelled) return;
-      if (saved) latestRestoreRef.current(saved.payload);
-      readyRef.current = true;
-      setStatus(saved ? "saved" : "ready");
-    }).catch(error => {
-      console.warn("Unable to restore report draft:", error);
-      if (!cancelled) { readyRef.current = true; setStatus("error"); }
-    }).finally(() => {
-      if (!cancelled) setIsRestoring(false);
-    });
-    return () => { cancelled = true; readyRef.current = false; };
+    void loadLocalReportDraft<T>(draftId)
+      .then((saved) => {
+        if (cancelled) return;
+        if (saved) latestRestoreRef.current(saved.payload);
+        readyRef.current = true;
+        setStatus(saved ? "saved" : "ready");
+      })
+      .catch((error) => {
+        console.warn("Unable to restore report draft:", error);
+        if (!cancelled) {
+          readyRef.current = true;
+          setStatus("error");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsRestoring(false);
+      });
+    return () => {
+      cancelled = true;
+      readyRef.current = false;
+    };
   }, [draftId, enabled]);
 
   const latestSaveRef = useRef(saveNow);
   latestSaveRef.current = saveNow;
   useEffect(() => {
     if (!draftId || !enabled || isRestoring) return;
-    const interval = setInterval(() => { void latestSaveRef.current().catch(() => undefined); }, intervalMs);
+    const interval = setInterval(() => {
+      void latestSaveRef.current().catch(() => undefined);
+    }, intervalMs);
     return () => clearInterval(interval);
   }, [draftId, enabled, isRestoring, intervalMs]);
 
   useEffect(() => {
     if (!draftId || !enabled) return;
-    const saveWhenBackgrounded = () => { void latestSaveRef.current().catch(() => undefined); };
-    const subscription = AppState.addEventListener("change", state => {
-      if (state === "background" || state === "inactive") saveWhenBackgrounded();
+    const saveWhenBackgrounded = () => {
+      void latestSaveRef.current().catch(() => undefined);
+    };
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "background" || state === "inactive")
+        saveWhenBackgrounded();
     });
     if (Platform.OS === "web" && typeof window !== "undefined") {
       window.addEventListener("pagehide", saveWhenBackgrounded);
-      return () => { subscription.remove(); window.removeEventListener("pagehide", saveWhenBackgrounded); };
+      return () => {
+        subscription.remove();
+        window.removeEventListener("pagehide", saveWhenBackgrounded);
+      };
     }
     return () => subscription.remove();
   }, [draftId, enabled]);
@@ -116,11 +149,21 @@ export function useReportDraft<T>({
     readyRef.current = false;
     await writeRef.current.catch(() => undefined);
     if (draftId) {
-      try { await clearLocalReportDraft(draftId); }
-      catch (error) { console.warn("Unable to remove submitted report draft:", error); }
+      try {
+        await clearLocalReportDraft(draftId);
+      } catch (error) {
+        console.warn("Unable to remove submitted report draft:", error);
+      }
     }
     setStatus("ready");
   }, [draftId]);
 
-  return { draftId, status, isRestoring, saveNow, discardDraft, isDraftEnabled: !!draftId && enabled };
+  return {
+    draftId,
+    status,
+    isRestoring,
+    saveNow,
+    discardDraft,
+    isDraftEnabled: !!draftId && enabled,
+  };
 }
