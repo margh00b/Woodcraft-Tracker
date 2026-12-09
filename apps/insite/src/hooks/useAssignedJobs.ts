@@ -151,10 +151,11 @@ export async function useAssignedJobs(
   const { data: assignedJobs, error: assignedError } = await supabase
     .from("jobs")
     .select(
-      "job_base_number, installation!fk_installation_id!inner(installer_id, installation_completed)",
+      "job_base_number, installation!fk_installation_id!inner(installer_id, installation_completed, installation_report_received)",
     )
     .eq("installation.installer_id", installer.installer_id)
     .is("installation.installation_completed", null)
+    .is("installation.installation_report_received", null)
     .eq("is_active", true);
 
   if (assignedError) throw assignedError;

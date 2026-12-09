@@ -66,12 +66,14 @@ export default function HomeScreen() {
     isAssignedJobsLoading,
     assignedJobsError,
     refreshAssignedJobs,
+    assignedJobsTab,
+    setAssignedJobsTab,
     loadMoreAssignedJobs,
     hasMoreAssignedJobs,
     isLoadingMoreAssignedJobs,
   } = useJob();
   const { selectActiveJob } = useActiveJobSelection();
-  const [scheduledTab, setScheduledTab] = useState<ScheduledTab>("Today");
+
   const hasScheduledSection = role === "installer" || isScheduledJobsUser;
   const [activeSection, setActiveSection] = useState<DashboardSection>(
     hasScheduledSection ? "scheduled" : "completed",
@@ -217,13 +219,13 @@ export default function HomeScreen() {
                   <Pressable
                     key={tab}
                     onPress={() => {
-                      setScheduledTab(tab);
+                      setAssignedJobsTab(tab);
                       void refreshAssignedJobs(tab);
                     }}
-                    className={`flex-1 items-center rounded-lg py-2.5 ${scheduledTab === tab ? "bg-white" : ""}`}
+                    className={`flex-1 items-center rounded-lg py-2.5 ${assignedJobsTab === tab ? "bg-white" : ""}`}
                   >
                     <Text
-                      className={`w-full text-center text-sm font-semibold ${scheduledTab === tab ? "text-[#5141A5]" : "text-[#85849A]"}`}
+                      className={`w-full text-center text-sm font-semibold ${assignedJobsTab === tab ? "text-[#5141A5]" : "text-[#85849A]"}`}
                     >
                       {tab}
                     </Text>
@@ -246,7 +248,7 @@ export default function HomeScreen() {
                 </Text>
                 <Pressable
                   className="mt-3 self-start rounded-lg bg-[#5141A5] px-4 py-2"
-                  onPress={() => void refreshAssignedJobs(scheduledTab)}
+                  onPress={() => void refreshAssignedJobs(assignedJobsTab)}
                 >
                   <Text className="font-semibold text-white">Retry</Text>
                 </Pressable>
@@ -257,9 +259,9 @@ export default function HomeScreen() {
               <View className="rounded-xl border border-[#E9E8F1] bg-white p-4">
                 <Text className="text-sm text-[#68677D]">
                   {isMarkoutsUser
-                    ? `No markouts scheduled for ${scheduledTab.toLowerCase()}.`
+                    ? `No markouts scheduled for ${assignedJobsTab.toLowerCase()}.`
                     : isInspectionUser
-                      ? `No inspections scheduled for ${scheduledTab.toLowerCase()}.`
+                      ? `No inspections scheduled for ${assignedJobsTab.toLowerCase()}.`
                       : "You don't have any active jobs assigned to you."}
                 </Text>
               </View>
@@ -314,8 +316,8 @@ export default function HomeScreen() {
                     ).sort();
                     const visibleMarkoutDates = markoutDates.filter(
                       ({ date }) => {
-                        if (scheduledTab === "All") return true;
-                        if (scheduledTab === "Today") {
+                        if (assignedJobsTab === "All") return true;
+                        if (assignedJobsTab === "Today") {
                           return localDateKey(date) === todayKey;
                         }
 
@@ -326,8 +328,8 @@ export default function HomeScreen() {
 
                     const visibleInspectionDates = inspectionDates.filter(
                       (date) => {
-                        if (scheduledTab === "All") return true;
-                        if (scheduledTab === "Today") {
+                        if (assignedJobsTab === "All") return true;
+                        if (assignedJobsTab === "Today") {
                           return localDateKey(date) === todayKey;
                         }
 
