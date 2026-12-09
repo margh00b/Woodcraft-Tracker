@@ -24,7 +24,7 @@ export function ReportDraftControls({
     : saving
       ? "Saving Report..."
       : saved
-        ? "Saved Successfully ✓"
+        ? "Save Again"
         : failed
           ? "Save Failed — Try Again"
           : "Save Report";
