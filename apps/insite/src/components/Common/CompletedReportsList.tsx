@@ -16,6 +16,11 @@ type CompletedReport = {
   job_number?: string | number | null;
 };
 
+type JobLabel = {
+  base: string;
+  suffixes: string[];
+};
+
 const REPORT_TYPES: { type: FormType; label: string; route: string }[] = [
   { type: "inspection_reports", label: "Inspection", route: "/inspection-reports" },
   { type: "install_reports", label: "Installation", route: "/install-reports" },
@@ -43,6 +48,7 @@ export function CompletedReportsList() {
     user?.user_metadata?.username || user?.email?.split("@")[0] || "";
   const [period, setPeriod] = useState<Period>("today");
   const [reports, setReports] = useState<CompletedReport[]>([]);
+  const [jobLabels, setJobLabels] = useState<Record<number, JobLabel>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -105,22 +111,52 @@ export function CompletedReportsList() {
         );
 
       const jobIds = [...new Set(combined.map((report) => report.job_id))];
+      const labelsByJobId: Record<number, JobLabel> = {};
+
       if (jobIds.length > 0) {
-        const { data: jobs, error: jobsError } = await supabase
+        const { data: reportJobs, error: jobsError } = await supabase
           .from("jobs")
-          .select("id, job_number")
+          .select("id, job_number, job_base_number, job_suffix")
           .in("id", jobIds);
 
-        if (!jobsError) {
-          const jobNumbers = new Map(
-            (jobs ?? []).map((job) => [job.id, job.job_number]),
-          );
-          combined.forEach((report) => {
-            report.job_number = jobNumbers.get(report.job_id) ?? null;
-          });
-        }
+        if (jobsError) throw jobsError;
+
+        const baseNumbers = [
+          ...new Set(
+            (reportJobs ?? [])
+              .map((job) => job.job_base_number)
+              .filter((value): value is string => Boolean(value)),
+          ),
+        ];
+
+        const { data: variants, error: variantsError } =
+          baseNumbers.length > 0
+            ? await supabase
+                .from("jobs")
+                .select("id, job_number, job_base_number, job_suffix")
+                .in("job_base_number", baseNumbers)
+            : { data: [], error: null };
+
+        if (variantsError) throw variantsError;
+
+        const suffixesByBase = new Map<string, string[]>();
+        (variants ?? []).forEach((job) => {
+          if (!job.job_base_number || !job.job_suffix) return;
+          const current = suffixesByBase.get(job.job_base_number) ?? [];
+          current.push(job.job_suffix);
+          suffixesByBase.set(job.job_base_number, current);
+        });
+
+        (reportJobs ?? []).forEach((job) => {
+          const base = job.job_base_number || String(job.job_number ?? job.id);
+          labelsByJobId[job.id] = {
+            base,
+            suffixes: [...new Set(suffixesByBase.get(base) ?? [])].sort(),
+          };
+        });
       }
 
+      setJobLabels(labelsByJobId);
       setReports(combined);
     } catch (e) {
       setError(
@@ -207,9 +243,20 @@ export function CompletedReportsList() {
                   Completed
                 </Text>
               </View>
-              <Text className="mt-2 text-sm text-[#68677D]">
-                Job #{report.job_number ?? report.job_id}
-              </Text>
+              <View className="mt-2 flex-row flex-wrap items-center gap-2">
+                <View className="rounded-md border border-slate-900 bg-[#5141A5] px-2.5 py-1">
+                  <Text className="text-xs font-bold text-white">
+                    #{jobLabels[report.job_id]?.base ?? report.job_number ?? report.job_id}
+                  </Text>
+                </View>
+                {(jobLabels[report.job_id]?.suffixes.length ?? 0) > 0 && (
+                  <View className="rounded border border-[#E9E8F1] bg-[#F1EEFF] px-2 py-1">
+                    <Text className="text-xs font-semibold text-[#68677D]">
+                      - {jobLabels[report.job_id]?.suffixes?.join(", ")}
+                    </Text>
+                  </View>
+                )}
+              </View>
               <Text className="mt-1 text-xs text-[#85849A]">
                 {new Date(report.created_at).toLocaleString()}
               </Text>

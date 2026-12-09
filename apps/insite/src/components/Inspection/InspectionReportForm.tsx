@@ -1,4 +1,4 @@
-import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
+import { goBackOrDashboard, showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, {
   useCallback,
   useEffect,
@@ -506,7 +506,7 @@ export default function InspectionReportForm() {
       <View className="flex-row items-center justify-between border-b border-[#E9E8F1] bg-white px-5 py-4">
         <Pressable
           className="rounded-lg border border-[#E9E8F1] bg-[#F1EEFF] px-3 py-1.5"
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router)}
           disabled={isSubmitting}
         >
           <Text className="text-md font-medium text-[#5141A5]">← Back</Text>

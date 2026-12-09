@@ -17,6 +17,7 @@ import { useActiveJobSelection } from "@/hooks/useActiveJobSelection";
 import { useSupabase } from "@/hooks/useSupabase";
 
 type ScheduledTab = "Today" | "This Week" | "All";
+type DashboardSection = "scheduled" | "completed";
 
 function localDateKey(value: string | Date) {
   const date = typeof value === "string" ? new Date(value) : value;
@@ -71,6 +72,10 @@ export default function HomeScreen() {
   } = useJob();
   const { selectActiveJob } = useActiveJobSelection();
   const [scheduledTab, setScheduledTab] = useState<ScheduledTab>("Today");
+  const hasScheduledSection = role === "installer" || isScheduledJobsUser;
+  const [activeSection, setActiveSection] = useState<DashboardSection>(
+    hasScheduledSection ? "scheduled" : "completed",
+  );
 
   const openForms = async (job: (typeof assignedJobs)[number]) => {
     await selectActiveJob(job);
@@ -124,17 +129,52 @@ export default function HomeScreen() {
         </Text>
         <JobSearchBar />
 
-        <View className="mb-6 mt-5">
-          <View className="mb-3">
-            <Text className="text-md font-bold uppercase tracking-wider text-[#85849A]">
-              Completed Reports
+        <View className="mb-5 mt-5 flex-row rounded-xl border border-[#E9E8F1] bg-white p-1">
+          {hasScheduledSection && (
+            <Pressable
+              onPress={() => setActiveSection("scheduled")}
+              className={`flex-1 items-center rounded-lg py-3 ${
+                activeSection === "scheduled" ? "bg-[#5141A5]" : "bg-white"
+              }`}
+            >
+              <Text
+                className={`text-sm font-bold ${
+                  activeSection === "scheduled" ? "text-white" : "text-[#68677D]"
+                }`}
+              >
+                Scheduled
+              </Text>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => setActiveSection("completed")}
+            className={`flex-1 items-center rounded-lg py-3 ${
+              activeSection === "completed" ? "bg-[#5141A5]" : "bg-white"
+            }`}
+          >
+            <Text
+              className={`text-sm font-bold ${
+                activeSection === "completed" ? "text-white" : "text-[#68677D]"
+              }`}
+            >
+              Completed
             </Text>
-            <Text className="mt-1 text-sm text-[#85849A]">
-              Your submitted reports across all jobs.
-            </Text>
-          </View>
-          <CompletedReportsList />
+          </Pressable>
         </View>
+
+        {activeSection === "completed" && (
+          <View className="mb-6">
+            <View className="mb-3">
+              <Text className="text-md font-bold uppercase tracking-wider text-[#85849A]">
+                Completed Reports
+              </Text>
+              <Text className="mt-1 text-sm text-[#85849A]">
+                Your submitted reports across all jobs.
+              </Text>
+            </View>
+            <CompletedReportsList />
+          </View>
+        )}
 
         {searchResultJob && (
           <View className="mb-6 mt-1 rounded-[22px] border border-[#E9E8F1] bg-white p-4">
@@ -152,7 +192,7 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {(role === "installer" || isScheduledJobsUser) && (
+        {(role === "installer" || isScheduledJobsUser) && activeSection === "scheduled" && (
           <View className="mb-6">
             <View className="mb-3 flex-row items-center justify-between">
               <Text className="text-md font-bold uppercase tracking-wider text-[#85849A]">
