@@ -9,7 +9,7 @@ import {
   ScrollView,
   TextInput,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSupabase } from "@/hooks/useSupabase";
 import { KeyboardAwareContainer } from "@/components/Common/KeyboardAwareContainer/KeyboardAwareContainer";
 import { PhotoPickerModal } from "@/components/Common/PhotoPicker/PhotoPicker";
@@ -29,6 +29,7 @@ interface EditMarkoutProps {
 
 export default function EditMarkout({ reportId }: EditMarkoutProps) {
   const router = useRouter();
+  const params = useLocalSearchParams<{ returnTo?: string }>();
   const { supabase, user } = useSupabase();
   const { selectedJob, setSelectedJob } = useJob();
 
@@ -307,6 +308,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
       showSuccessAndGoBack(
         router,
         `Markout #${parsedReportId} was successfully updated.`,
+        params.returnTo,
       );
     } catch (error) {
       if (activeSubmissionId) {
@@ -333,7 +335,7 @@ export default function EditMarkout({ reportId }: EditMarkoutProps) {
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
-          onPress={() => goBackOrDashboard(router)}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
           disabled={isBusy}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>

@@ -45,7 +45,6 @@ export function useReportDraft<T>({
   const discardedRef = useRef(false);
   const activeDraftIdRef = useRef<string | null>(draftId);
   const writeRef = useRef<Promise<void>>(Promise.resolve());
-  const savingRef = useRef(false);
 
   if (activeDraftIdRef.current !== draftId) {
     activeDraftIdRef.current = draftId;
@@ -55,28 +54,30 @@ export function useReportDraft<T>({
   latestRestoreRef.current = onRestore;
   enabledRef.current = enabled && !!draftId && !discardedRef.current;
 
+  const pendingSavesRef = useRef(0);
+  const lastSaveFailedRef = useRef(false);
+
   const saveNow = useCallback(async () => {
-    if (
-      !draftId ||
-      !enabledRef.current ||
-      !readyRef.current ||
-      savingRef.current
-    )
-      return;
-    savingRef.current = true;
+    if (!draftId || !enabledRef.current || !readyRef.current) return;
+
+    pendingSavesRef.current += 1;
     setStatus("saving");
     const operation = writeRef.current
       .catch(() => undefined)
       .then(() => saveLocalReportDraft(draftId, latestValueRef.current));
     writeRef.current = operation;
+
     try {
       await operation;
-      setStatus("saved");
+      lastSaveFailedRef.current = false;
     } catch (error) {
+      lastSaveFailedRef.current = true;
       console.warn("Unable to save report draft:", error);
-      setStatus("error");
     } finally {
-      savingRef.current = false;
+      pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
+      if (pendingSavesRef.current === 0) {
+        setStatus(lastSaveFailedRef.current ? "error" : "saved");
+      }
     }
   }, [draftId]);
 

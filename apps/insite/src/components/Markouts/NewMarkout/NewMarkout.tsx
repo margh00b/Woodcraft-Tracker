@@ -27,7 +27,7 @@ import { ReportDraftControls } from "@/components/Common/ReportDraftControls";
 
 export default function NewMarkout() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ jobId?: string }>();
+  const params = useLocalSearchParams<{ jobId?: string; returnTo?: string }>();
   const { supabase, user } = useSupabase();
 
   const username =
@@ -208,7 +208,7 @@ export default function NewMarkout() {
         console.error("Markout email notification failed:", error);
       }
 
-      showSuccessAndGoBack(router, emailWarning ? `Markout was submitted successfully, but the email could not be sent.\n\n${emailWarning}` : "Markout Submitted! Email has been sent to Site Super and Designer");
+      showSuccessAndGoBack(router, emailWarning ? `Markout was submitted successfully, but the email could not be sent.\n\n${emailWarning}` : "Markout Submitted! Email has been sent to Site Super and Designer", params.returnTo);
     } catch (error) {
       if (activeSubmissionId) {
         await rollbackSubmission(activeSubmissionId);
@@ -226,7 +226,7 @@ export default function NewMarkout() {
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
-          onPress={() => goBackOrDashboard(router)}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
           disabled={isBusy}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>

@@ -45,7 +45,7 @@ export function ReportDraftControls({
     <View className="mb-4">
       <Pressable
         onPress={onSave}
-        disabled={disabled || isRestoring || saving}
+        disabled={disabled || isRestoring}
         style={{ borderColor: feedbackColor }}
         className="items-center rounded-xl border bg-white p-3"
       >

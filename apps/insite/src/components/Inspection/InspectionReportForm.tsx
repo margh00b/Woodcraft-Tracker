@@ -92,7 +92,7 @@ function formatTimestamp(value: string) {
 
 export default function InspectionReportForm() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ jobId?: string; id?: string }>();
+  const params = useLocalSearchParams<{ jobId?: string; id?: string; returnTo?: string }>();
   const reportId = params.id ? Number(params.id) : undefined;
   const isEditing = Number.isFinite(reportId) && !!reportId && reportId > 0;
   const parsedJobId = params.jobId ? Number(params.jobId) : undefined;
@@ -458,7 +458,7 @@ export default function InspectionReportForm() {
           }
         }
         if (jobId) invalidateFormDetailsCache(jobId, "inspection_reports");
-        showSuccessAndGoBack(router, `Inspection report #${reportId} was updated.`);
+        showSuccessAndGoBack(router, `Inspection report #${reportId} was updated.`, params.returnTo);
       } else {
         const idempotencyKey = submissionId ?? Crypto.randomUUID();
         const { data, error } = await supabase
@@ -479,7 +479,7 @@ export default function InspectionReportForm() {
         uploadedAttachmentsRef.current = null;
         await reportDraft.discardDraft();
         invalidateFormDetailsCache(jobId, "inspection_reports");
-        showSuccessAndGoBack(router, `Inspection report #${data} was submitted.`);
+        showSuccessAndGoBack(router, `Inspection report #${data} was submitted.`, params.returnTo);
       }
     } catch (error) {
       Alert.alert(
@@ -506,7 +506,7 @@ export default function InspectionReportForm() {
       <View className="flex-row items-center justify-between border-b border-[#E9E8F1] bg-white px-5 py-4">
         <Pressable
           className="rounded-lg border border-[#E9E8F1] bg-[#F1EEFF] px-3 py-1.5"
-          onPress={() => goBackOrDashboard(router)}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
           disabled={isSubmitting}
         >
           <Text className="text-md font-medium text-[#5141A5]">← Back</Text>

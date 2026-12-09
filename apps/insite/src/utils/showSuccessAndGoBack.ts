@@ -53,7 +53,21 @@ export function clearWebNavigationHistory() {
 }
 
 /** Uses the persisted PWA route history on web and the native stack on Android/iOS. */
-export function goBackOrDashboard(router: SafeRouter) {
+export function goBackOrDashboard(router: SafeRouter, returnTo?: string) {
+  const safeReturnTo = returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.startsWith("/signin") ? returnTo : undefined;
+
+  if (safeReturnTo) {
+    if (Platform.OS === "web") {
+      const history = readWebNavigationHistory();
+      const targetIndex = history.lastIndexOf(safeReturnTo);
+      const nextHistory = targetIndex >= 0 ? history.slice(0, targetIndex + 1) : [...history, safeReturnTo];
+      window.localStorage.setItem(WEB_HISTORY_KEY, JSON.stringify(nextHistory.slice(-MAX_HISTORY_LENGTH)));
+      window.sessionStorage.setItem(PENDING_BACK_ROUTE_KEY, safeReturnTo);
+    }
+    router.replace(safeReturnTo);
+    return;
+  }
+
   if (Platform.OS === "web") {
     const history = readWebNavigationHistory();
     if (history.length > 1) {
@@ -77,13 +91,13 @@ export function goBackOrDashboard(router: SafeRouter) {
 }
 
 /** Confirms a successful save, then safely returns to the previous screen. */
-export function showSuccessAndGoBack(router: SafeRouter, message: string) {
+export function showSuccessAndGoBack(router: SafeRouter, message: string, returnTo?: string) {
   if (Platform.OS === "web") {
     if (typeof window !== "undefined") window.alert(message);
-    goBackOrDashboard(router);
+    goBackOrDashboard(router, returnTo);
     return;
   }
   Alert.alert("Success", message, [
-    { text: "OK", onPress: () => goBackOrDashboard(router) },
+    { text: "OK", onPress: () => goBackOrDashboard(router, returnTo) },
   ]);
 }

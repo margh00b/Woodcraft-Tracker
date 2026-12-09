@@ -179,7 +179,7 @@ export function CompletedReportsList() {
     const route = REPORT_TYPES.find(
       (item) => item.type === report.form_type,
     )?.route;
-    if (route) router.push(`${route}/${report.id}` as never);
+    if (route) router.push(`${route}/${report.id}?returnTo=%2F` as never);
   };
 
   return (

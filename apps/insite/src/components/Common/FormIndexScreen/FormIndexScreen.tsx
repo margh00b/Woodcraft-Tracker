@@ -28,7 +28,7 @@ export function FormIndexScreen({
     if (!selectedJob) return;
     router.push({
       pathname: `${baseRoute}/new` as any,
-      params: { jobId: String(selectedJob.id) },
+      params: { jobId: String(selectedJob.id), returnTo: `${baseRoute}?jobId=${selectedJob.id}` },
     });
   };
 
@@ -91,7 +91,7 @@ export function FormIndexScreen({
             formType={formType}
             itemLabel={itemLabel}
             onSelectReport={(reportId) =>
-              router.push(`${baseRoute}/${reportId}` as any)
+              router.push({ pathname: `${baseRoute}/[id]` as any, params: { id: String(reportId), returnTo: `${baseRoute}?jobId=${selectedJob.id}` } })
             }
           />
         )}

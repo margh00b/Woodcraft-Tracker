@@ -67,9 +67,32 @@ export async function useAssignedJobs(
       .range(offset, offset + MARKOUT_PAGE_SIZE - 1);
 
     if (error) throw error;
+
+    const scheduledJobs = (data ?? []) as unknown as JobOption[];
+    const username =
+      user.user_metadata?.username || user.email?.split("@")[0] || "";
+    if (!scheduledJobs.length || !username) {
+      return {
+        jobs: scheduledJobs,
+        hasMore: (count ?? 0) > offset + scheduledJobs.length,
+      };
+    }
+
+    const { data: completedMarkouts, error: completedError } = await supabase
+      .schema("insite")
+      .from("markouts")
+      .select("job_id")
+      .eq("submitted_by", username)
+      .in("job_id", scheduledJobs.map((job) => job.id));
+
+    if (completedError) throw completedError;
+    const completedJobIds = new Set(
+      (completedMarkouts ?? []).map((report) => report.job_id),
+    );
+
     return {
-      jobs: (data ?? []) as unknown as JobOption[],
-      hasMore: (count ?? 0) > offset + (data?.length ?? 0),
+      jobs: scheduledJobs.filter((job) => !completedJobIds.has(job.id)),
+      hasMore: (count ?? 0) > offset + scheduledJobs.length,
     };
   }
 
@@ -83,7 +106,7 @@ export async function useAssignedJobs(
 
     if (tab === "Today") {
       const today = dateKey(new Date());
-      query = query.or(`inspection_date.eq.${today}`, {
+      query = query.is("installation.inspection_completed", null).or(`inspection_date.eq.${today}`, {
         referencedTable: "installation",
       });
     } else if (tab === "This Week") {
@@ -92,12 +115,12 @@ export async function useAssignedJobs(
       start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
       const end = new Date(start);
       end.setDate(end.getDate() + 7);
-      query = query.or(
+      query = query.is("installation.inspection_completed", null).or(
         `and(inspection_date.gte.${dateKey(start)},inspection_date.lt.${dateKey(end)})`,
         { referencedTable: "installation" },
       );
     } else {
-      query = query.or("inspection_date.not.is.null", {
+      query = query.is("installation.inspection_completed", null).or("inspection_date.not.is.null", {
         referencedTable: "installation",
       });
     }

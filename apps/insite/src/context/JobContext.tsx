@@ -25,7 +25,7 @@ export interface JobOption {
     markout_date?: string | null;
     second_markout_date?: string | null;
   } | null;
-  installation?: { inspection_date?: string | null } | { inspection_date?: string | null }[] | null;
+  installation?: { inspection_date?: string | null; inspection_completed?: string | null } | { inspection_date?: string | null; inspection_completed?: string | null }[] | null;
 }
 
 interface JobContextType {

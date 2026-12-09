@@ -19,7 +19,7 @@ import { ReportDraftControls } from "@/components/Common/ReportDraftControls";
 
 export default function NewFlha() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ jobId?: string }>();
+  const params = useLocalSearchParams<{ jobId?: string; returnTo?: string }>();
   const { supabase, user } = useSupabase();
 
   const username =
@@ -114,6 +114,7 @@ export default function NewFlha() {
       showSuccessAndGoBack(
         router,
         `FLHA Assessment #${insertedRecord.id} successfully logged for Job #${selectedJob.job_number}`,
+        params.returnTo,
       );
     } catch (err: any) {
       Alert.alert(
@@ -139,7 +140,7 @@ export default function NewFlha() {
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-2 rounded-xl bg-[#F1EEFF] border border-[#E4DFFF]"
-          onPress={() => goBackOrDashboard(router)}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
         >
           <Text className="text-[#5141A5] font-semibold">← Back</Text>
         </Pressable>
@@ -159,7 +160,7 @@ export default function NewFlha() {
             </Text>
             <Pressable
               style={{ backgroundColor: "#B45309", padding: 10, borderRadius: 10, alignSelf: "flex-start" }}
-              onPress={() => goBackOrDashboard(router)}
+              onPress={() => goBackOrDashboard(router, params.returnTo)}
             >
               <Text className="text-xs font-semibold text-white">
                 ← Return to Dashboard

@@ -13,7 +13,7 @@ export default function FlhaScreen() {
     if (!selectedJob) return;
     router.push({
       pathname: "/flha/new",
-      params: { jobId: String(selectedJob.id) },
+      params: { jobId: String(selectedJob.id), returnTo: `/flha?jobId=${selectedJob.id}` },
     });
   };
 
@@ -87,7 +87,7 @@ export default function FlhaScreen() {
         {selectedJob && (
           <FlhaList
             jobId={selectedJob.id}
-            onSelectFlha={(flhaId) => router.push(`/flha/${flhaId}`)}
+            onSelectFlha={(flhaId) => router.push(`/flha/${flhaId}?returnTo=${encodeURIComponent(`/flha?jobId=${selectedJob.id}`)}` as never)}
           />
         )}
       </ScrollView>
