@@ -11,11 +11,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import JobSearchBar from "@/components/JobSearchBar/JobSearchBar";
 import ActiveJobCard from "@/components/Common/ActiveJobCard/ActiveJobCard";
+import { CompletedReportsList } from "@/components/Common/CompletedReportsList";
 import { useJob, type JobOption } from "@/context/JobContext";
 import { useActiveJobSelection } from "@/hooks/useActiveJobSelection";
 import { useSupabase } from "@/hooks/useSupabase";
 
 type ScheduledTab = "Today" | "This Week" | "All";
+type DashboardSection = "scheduled" | "completed";
 
 function localDateKey(value: string | Date) {
   const date = typeof value === "string" ? new Date(value) : value;
@@ -64,12 +66,18 @@ export default function HomeScreen() {
     isAssignedJobsLoading,
     assignedJobsError,
     refreshAssignedJobs,
+    assignedJobsTab,
+    setAssignedJobsTab,
     loadMoreAssignedJobs,
     hasMoreAssignedJobs,
     isLoadingMoreAssignedJobs,
   } = useJob();
   const { selectActiveJob } = useActiveJobSelection();
-  const [scheduledTab, setScheduledTab] = useState<ScheduledTab>("Today");
+
+  const hasScheduledSection = role === "installer" || isScheduledJobsUser;
+  const [activeSection, setActiveSection] = useState<DashboardSection>(
+    hasScheduledSection ? "scheduled" : "completed",
+  );
 
   const openForms = async (job: (typeof assignedJobs)[number]) => {
     await selectActiveJob(job);
@@ -105,7 +113,7 @@ export default function HomeScreen() {
     () => (isScheduledJobsUser ? groupedJobs : []),
     [groupedJobs, isScheduledJobsUser],
   );
-  const tabs: ScheduledTab[] = ["All", "Today", "This Week"];
+  const tabs: ScheduledTab[] = ["Today", "This Week", "All"];
 
   return (
     <View className="flex-1 bg-slate-50">
@@ -123,6 +131,53 @@ export default function HomeScreen() {
         </Text>
         <JobSearchBar />
 
+        <View className="mb-5 mt-5 flex-row rounded-xl border border-[#E9E8F1] bg-white p-1">
+          {hasScheduledSection && (
+            <Pressable
+              onPress={() => setActiveSection("scheduled")}
+              className={`flex-1 items-center rounded-lg py-3 ${
+                activeSection === "scheduled" ? "bg-[#5141A5]" : "bg-white"
+              }`}
+            >
+              <Text
+                className={`text-sm font-bold ${
+                  activeSection === "scheduled" ? "text-white" : "text-[#68677D]"
+                }`}
+              >
+                Scheduled
+              </Text>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => setActiveSection("completed")}
+            className={`flex-1 items-center rounded-lg py-3 ${
+              activeSection === "completed" ? "bg-[#5141A5]" : "bg-white"
+            }`}
+          >
+            <Text
+              className={`text-sm font-bold ${
+                activeSection === "completed" ? "text-white" : "text-[#68677D]"
+              }`}
+            >
+              Completed
+            </Text>
+          </Pressable>
+        </View>
+
+        {activeSection === "completed" && (
+          <View className="mb-6">
+            <View className="mb-3">
+              <Text className="text-md font-bold uppercase tracking-wider text-[#85849A]">
+                Completed Reports
+              </Text>
+              <Text className="mt-1 text-sm text-[#85849A]">
+                Your submitted reports across all jobs.
+              </Text>
+            </View>
+            <CompletedReportsList />
+          </View>
+        )}
+
         {searchResultJob && (
           <View className="mb-6 mt-1 rounded-[22px] border border-[#E9E8F1] bg-white p-4">
             <ActiveJobCard
@@ -139,7 +194,7 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {(role === "installer" || isScheduledJobsUser) && (
+        {(role === "installer" || isScheduledJobsUser) && activeSection === "scheduled" && (
           <View className="mb-6">
             <View className="mb-3 flex-row items-center justify-between">
               <Text className="text-md font-bold uppercase tracking-wider text-[#85849A]">
@@ -164,13 +219,13 @@ export default function HomeScreen() {
                   <Pressable
                     key={tab}
                     onPress={() => {
-                      setScheduledTab(tab);
+                      setAssignedJobsTab(tab);
                       void refreshAssignedJobs(tab);
                     }}
-                    className={`flex-1 items-center rounded-lg py-2.5 ${scheduledTab === tab ? "bg-white" : ""}`}
+                    className={`flex-1 items-center rounded-lg py-2.5 ${assignedJobsTab === tab ? "bg-white" : ""}`}
                   >
                     <Text
-                      className={`w-full text-center text-sm font-semibold ${scheduledTab === tab ? "text-[#5141A5]" : "text-[#85849A]"}`}
+                      className={`w-full text-center text-sm font-semibold ${assignedJobsTab === tab ? "text-[#5141A5]" : "text-[#85849A]"}`}
                     >
                       {tab}
                     </Text>
@@ -193,7 +248,7 @@ export default function HomeScreen() {
                 </Text>
                 <Pressable
                   className="mt-3 self-start rounded-lg bg-[#5141A5] px-4 py-2"
-                  onPress={() => void refreshAssignedJobs(scheduledTab)}
+                  onPress={() => void refreshAssignedJobs(assignedJobsTab)}
                 >
                   <Text className="font-semibold text-white">Retry</Text>
                 </Pressable>
@@ -204,9 +259,9 @@ export default function HomeScreen() {
               <View className="rounded-xl border border-[#E9E8F1] bg-white p-4">
                 <Text className="text-sm text-[#68677D]">
                   {isMarkoutsUser
-                    ? `No markouts scheduled for ${scheduledTab.toLowerCase()}.`
+                    ? `No markouts scheduled for ${assignedJobsTab.toLowerCase()}.`
                     : isInspectionUser
-                      ? `No inspections scheduled for ${scheduledTab.toLowerCase()}.`
+                      ? `No inspections scheduled for ${assignedJobsTab.toLowerCase()}.`
                       : "You don't have any active jobs assigned to you."}
                 </Text>
               </View>
@@ -261,8 +316,8 @@ export default function HomeScreen() {
                     ).sort();
                     const visibleMarkoutDates = markoutDates.filter(
                       ({ date }) => {
-                        if (scheduledTab === "All") return true;
-                        if (scheduledTab === "Today") {
+                        if (assignedJobsTab === "All") return true;
+                        if (assignedJobsTab === "Today") {
                           return localDateKey(date) === todayKey;
                         }
 
@@ -273,8 +328,8 @@ export default function HomeScreen() {
 
                     const visibleInspectionDates = inspectionDates.filter(
                       (date) => {
-                        if (scheduledTab === "All") return true;
-                        if (scheduledTab === "Today") {
+                        if (assignedJobsTab === "All") return true;
+                        if (assignedJobsTab === "Today") {
                           return localDateKey(date) === todayKey;
                         }
 

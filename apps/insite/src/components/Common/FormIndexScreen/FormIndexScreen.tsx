@@ -1,3 +1,4 @@
+import { goBackOrDashboard } from "@/utils/showSuccessAndGoBack";
 import React from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
@@ -27,7 +28,7 @@ export function FormIndexScreen({
     if (!selectedJob) return;
     router.push({
       pathname: `${baseRoute}/new` as any,
-      params: { jobId: String(selectedJob.id) },
+      params: { jobId: String(selectedJob.id), returnTo: `${baseRoute}?jobId=${selectedJob.id}` },
     });
   };
 
@@ -36,7 +37,7 @@ export function FormIndexScreen({
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router)}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
         </Pressable>
@@ -90,7 +91,7 @@ export function FormIndexScreen({
             formType={formType}
             itemLabel={itemLabel}
             onSelectReport={(reportId) =>
-              router.push(`${baseRoute}/${reportId}` as any)
+              router.push({ pathname: `${baseRoute}/[id]` as any, params: { id: String(reportId), returnTo: `${baseRoute}?jobId=${selectedJob.id}` } })
             }
           />
         )}

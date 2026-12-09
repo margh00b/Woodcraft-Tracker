@@ -1,4 +1,4 @@
-import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
+import { goBackOrDashboard, showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -22,10 +22,12 @@ import { invalidateFormDetailsCache } from "@/hooks/useFormDetails";
 import type { PhotoInfo } from "@/types/markout";
 import { getErrorMessage } from "@/utils/installReports/photos";
 import { getWebAPIUrl } from "@/utils/api";
+import { useReportDraft } from "@/hooks/useReportDraft";
+import { ReportDraftControls } from "@/components/Common/ReportDraftControls";
 
 export default function NewMarkout() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ jobId?: string }>();
+  const params = useLocalSearchParams<{ jobId?: string; returnTo?: string }>();
   const { supabase, user } = useSupabase();
 
   const username =
@@ -48,7 +50,7 @@ export default function NewMarkout() {
     selectedJob?.sales_orders?.sitesuper_email || "",
   );
   useEffect(() => {
-    setSitesuperEmail(selectedJob?.sales_orders?.sitesuper_email || "");
+    if (!draftRestoredRef.current) setSitesuperEmail(selectedJob?.sales_orders?.sitesuper_email || "");
   }, [selectedJob?.id, selectedJob?.sales_orders?.sitesuper_email]);
   const [photos, setPhotos] = useState<PhotoInfo[]>([]);
   const [photoPickerTarget, setPhotoPickerTarget] = useState<string | null>(
@@ -65,6 +67,21 @@ export default function NewMarkout() {
   } = usePhotoUploadPipeline();
 
   const scrollViewRef = useRef<ScrollView>(null);
+  const draftRestoredRef = useRef(false);
+  const restoreDraft = useCallback((saved: { notes: string; sitesuperEmail: string; photos: PhotoInfo[] }) => {
+    draftRestoredRef.current = true;
+    setNotes(saved.notes);
+    setSitesuperEmail(saved.sitesuperEmail);
+    setPhotos(saved.photos);
+  }, []);
+  const reportDraft = useReportDraft({
+    userId: user?.id,
+    jobId: validJobId,
+    reportType: "markouts",
+    value: { notes, sitesuperEmail, photos },
+    onRestore: restoreDraft,
+    enabled: !!validJobId,
+  });
 
   const handleAddPhotos = useCallback(
     (_target: string, newPhotos: PhotoInfo[]) => {
@@ -140,6 +157,7 @@ export default function NewMarkout() {
       });
 
       await commitSuccess(submissionId);
+      await reportDraft.discardDraft();
       invalidateFormDetailsCache(selectedJob.id, "markouts");
 
       let emailWarning: string | null = null;
@@ -190,7 +208,7 @@ export default function NewMarkout() {
         console.error("Markout email notification failed:", error);
       }
 
-      showSuccessAndGoBack(router, emailWarning ? `Markout was submitted successfully, but the email could not be sent.\n\n${emailWarning}` : "Markout Submitted! Email has been sent to Site Super and Designer");
+      showSuccessAndGoBack(router, emailWarning ? `Markout was submitted successfully, but the email could not be sent.\n\n${emailWarning}` : "Markout Submitted! Email has been sent to Site Super and Designer", params.returnTo);
     } catch (error) {
       if (activeSubmissionId) {
         await rollbackSubmission(activeSubmissionId);
@@ -202,13 +220,13 @@ export default function NewMarkout() {
   };
 
   const isBusy = isSubmitting || isUploading;
-  if (isLoadingJob) return <View className="flex-1 items-center justify-center bg-[#F1F1F7]"><ActivityIndicator size="large" color="#6654D9" /><Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text></View>;
+  if (isLoadingJob || reportDraft.isRestoring) return <View className="flex-1 items-center justify-center bg-[#F1F1F7]"><ActivityIndicator size="large" color="#6654D9" /><Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text></View>;
   return (
     <View className="flex-1 bg-[#F1F1F7]">
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
           disabled={isBusy}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
@@ -245,7 +263,7 @@ export default function NewMarkout() {
           />
         </View>
 
-        <MarkoutNotes value={notes} onChange={setNotes} disabled={isBusy} />
+        <MarkoutNotes value={notes} onChange={setNotes} disabled={!selectedJob || isBusy} />
         <View className="bg-white p-4 rounded-xl border border-[#E9E8F1] mb-5 shadow-sm">
           <Text className="text-md font-semibold text-[#85849A] uppercase mb-2">
             Site Supervisor Email
@@ -266,12 +284,13 @@ export default function NewMarkout() {
             onChangeText={setSitesuperEmail}
           />
         </View>
+        <ReportDraftControls status={reportDraft.status} isRestoring={reportDraft.isRestoring} onSave={() => void reportDraft.saveNow()} disabled={isBusy} />
         <Pressable
           className={`w-full py-4 rounded-xl items-center justify-center shadow-sm mt-2 ${
             isBusy ? "bg-slate-400" : "bg-[#5141A5] active:bg-slate-800"
           }`}
           onPress={handleSubmit}
-          disabled={isBusy}
+          disabled={isBusy || reportDraft.isRestoring}
         >
           {isBusy ? (
             <View className="flex-row items-center">

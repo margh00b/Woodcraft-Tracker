@@ -1,3 +1,4 @@
+import { goBackOrDashboard } from "@/utils/showSuccessAndGoBack";
 import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -60,7 +61,7 @@ export default function EditInstallReport({
   reportId,
 }: EditInstallReportProps) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ jobId?: string }>();
+  const params = useLocalSearchParams<{ jobId?: string; returnTo?: string }>();
   const { supabase, user } = useSupabase();
 
   const username =
@@ -563,7 +564,7 @@ export default function EditInstallReport({
 
       invalidateFormDetailsCache(selectedJob.id, "install_reports");
 
-      showSuccessAndGoBack(router, `Installation report #${parsedReportId} was successfully updated.`);
+      showSuccessAndGoBack(router, `Installation report #${parsedReportId} was successfully updated.`, params.returnTo);
     } catch (error) {
       Alert.alert("Update Failed", getErrorMessage(error));
     } finally {
@@ -578,7 +579,7 @@ export default function EditInstallReport({
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
           disabled={isSubmitting}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
@@ -606,7 +607,7 @@ export default function EditInstallReport({
             </Text>
             <Pressable
               className="mt-2 self-start rounded-lg bg-amber-600 px-3 py-2"
-              onPress={() => router.back()}
+              onPress={() => goBackOrDashboard(router, params.returnTo)}
             >
               <Text className="text-xs font-semibold text-white">
                 ← Return to Dashboard

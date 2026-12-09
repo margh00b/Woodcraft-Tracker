@@ -27,6 +27,7 @@ export const INSPECTION_JOB_DETAILS_SELECT = `
     created_at
   ),
   installation!fk_installation_id!inner (
-    inspection_date
+    inspection_date,
+    inspection_completed
   )
 `;

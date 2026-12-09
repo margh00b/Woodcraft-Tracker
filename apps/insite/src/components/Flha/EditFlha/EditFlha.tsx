@@ -1,3 +1,4 @@
+import { goBackOrDashboard } from "@/utils/showSuccessAndGoBack";
 import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useRef, useEffect, useState } from "react";
 import {
@@ -8,7 +9,7 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSupabase } from "@/hooks/useSupabase";
 import { KeyboardAwareContainer } from "@/components/Common/KeyboardAwareContainer/KeyboardAwareContainer";
 import { useJobHydration } from "@/hooks/useJobHydration";
@@ -29,6 +30,7 @@ interface EditFlhaProps {
 
 export default function EditFlha({ flhaId }: EditFlhaProps) {
   const router = useRouter();
+  const params = useLocalSearchParams<{ returnTo?: string }>();
   const { supabase, user } = useSupabase();
   const username =
     user?.user_metadata?.username ||
@@ -116,6 +118,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
       showSuccessAndGoBack(
         router,
         `FLHA Assessment #${flhaId} successfully updated.`,
+        params.returnTo,
       );
     } catch (err: any) {
       Alert.alert(
@@ -143,7 +146,7 @@ export default function EditFlha({ flhaId }: EditFlhaProps) {
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-2 rounded-xl bg-[#F1EEFF] border border-[#E4DFFF]"
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
           accessibilityRole="button"
         >
           <Text className="text-[#5141A5] font-semibold">← Back</Text>

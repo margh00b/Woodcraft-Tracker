@@ -25,7 +25,7 @@ export interface JobOption {
     markout_date?: string | null;
     second_markout_date?: string | null;
   } | null;
-  installation?: { inspection_date?: string | null } | { inspection_date?: string | null }[] | null;
+  installation?: { inspection_date?: string | null; inspection_completed?: string | null } | { inspection_date?: string | null; inspection_completed?: string | null }[] | null;
 }
 
 interface JobContextType {
@@ -42,6 +42,8 @@ interface JobContextType {
   assignedJobs: JobOption[];
   setAssignedJobs: (jobs: JobOption[]) => void;
   refreshAssignedJobs: (tab?: MarkoutTab) => Promise<void>;
+  assignedJobsTab: MarkoutTab;
+  setAssignedJobsTab: (tab: MarkoutTab) => void;
   loadMoreAssignedJobs: () => Promise<void>;
   hasMoreAssignedJobs: boolean;
   isLoadingMoreAssignedJobs: boolean;
@@ -138,12 +140,12 @@ export function JobProvider({ children }: { children: ReactNode }) {
   const [isLoadingMoreAssignedJobs, setIsLoadingMoreAssignedJobs] = useState(false);
   const [hasMoreAssignedJobs, setHasMoreAssignedJobs] = useState(false);
   const [assignedJobsError, setAssignedJobsError] = useState<string | null>(null);
-  const [markoutTab, setMarkoutTab] = useState<MarkoutTab>("Today");
+  const [assignedJobsTab, setAssignedJobsTab] = useState<MarkoutTab>("Today");
   const [assignedJobsOffset, setAssignedJobsOffset] = useState(0);
 
   const refreshAssignedJobs = useCallback(async (tab: MarkoutTab = "Today") => {
     if (isAuthLoading) return;
-    setMarkoutTab(tab);
+    setAssignedJobsTab(tab);
     setAssignedJobsOffset(0);
     if (!user || !canLoadAssignedJobs) {
       setAssignedJobs([]);
@@ -176,7 +178,7 @@ export function JobProvider({ children }: { children: ReactNode }) {
     const nextOffset = assignedJobsOffset + 30;
     try {
       const page = await useAssignedJobs(supabase, user, {
-        markoutTab,
+        markoutTab: assignedJobsTab,
         offset: nextOffset,
       });
       setAssignedJobs((current) => [...current, ...page.jobs]);
@@ -190,7 +192,7 @@ export function JobProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoadingMoreAssignedJobs(false);
     }
-  }, [role, user, isLoadingMoreAssignedJobs, hasMoreAssignedJobs, assignedJobsOffset, supabase, markoutTab]);
+  }, [role, user, isLoadingMoreAssignedJobs, hasMoreAssignedJobs, assignedJobsOffset, supabase, assignedJobsTab]);
 
   useEffect(() => {
     void refreshAssignedJobs();
@@ -208,7 +210,7 @@ export function JobProvider({ children }: { children: ReactNode }) {
         selectedJob, setSelectedJob, activeJobVariants, setActiveJobVariants,
         searchResultJob, setSearchResultJob, searchQuery, setSearchQuery,
         matchingJobs, setMatchingJobs, assignedJobs, setAssignedJobs,
-        refreshAssignedJobs, loadMoreAssignedJobs, hasMoreAssignedJobs,
+        refreshAssignedJobs, assignedJobsTab, setAssignedJobsTab, loadMoreAssignedJobs, hasMoreAssignedJobs,
         isLoadingMoreAssignedJobs, isAssignedJobsLoading, assignedJobsError, clearJobState,
         isRestoringSelectedJob,
       }}

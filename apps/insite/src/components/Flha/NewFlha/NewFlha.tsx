@@ -1,6 +1,6 @@
-import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
-import React, { useRef, useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert } from "react-native";
+import { goBackOrDashboard, showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
+import React, { useCallback, useRef, useState } from "react";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSupabase } from "@/hooks/useSupabase";
 import { KeyboardAwareContainer } from "@/components/Common/KeyboardAwareContainer/KeyboardAwareContainer";
@@ -14,10 +14,12 @@ import {
 } from "@/components/Flha/FLHA Shared";
 import { invalidateFormDetailsCache } from "@/hooks/useFormDetails";
 import { notifyFlhaReport } from "@/utils/flhaReports";
+import { useReportDraft } from "@/hooks/useReportDraft";
+import { ReportDraftControls } from "@/components/Common/ReportDraftControls";
 
 export default function NewFlha() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ jobId?: string }>();
+  const params = useLocalSearchParams<{ jobId?: string; returnTo?: string }>();
   const { supabase, user } = useSupabase();
 
   const username =
@@ -42,7 +44,27 @@ export default function NewFlha() {
     handleRatingChange,
     toggleAcknowledgement,
     buildHazardsPayload,
+    hydrateFromRecord,
   } = useFlhaForm();
+
+  const restoreDraft = useCallback((saved: {
+    hazardRatings: typeof hazardRatings;
+    notes: string;
+    acknowledgement: boolean;
+  }) => {
+    hydrateFromRecord({
+      hazards: { ...saved.hazardRatings, notes: saved.notes },
+      acknowledgement: saved.acknowledgement,
+    });
+  }, [hydrateFromRecord]);
+  const reportDraft = useReportDraft({
+    userId: user?.id,
+    jobId: selectedJob?.id,
+    reportType: "flha",
+    value: { hazardRatings, notes, acknowledgement },
+    onRestore: restoreDraft,
+    enabled: !!selectedJob?.id,
+  });
 
   const handleNotesFocus = () => {
     setTimeout(() => {
@@ -85,12 +107,14 @@ export default function NewFlha() {
 
       if (error) throw error;
 
+      await reportDraft.discardDraft();
       invalidateFormDetailsCache(selectedJob.id, "flha");
       void notifyFlhaReport(supabase, insertedRecord.id, selectedJob.id);
 
       showSuccessAndGoBack(
         router,
         `FLHA Assessment #${insertedRecord.id} successfully logged for Job #${selectedJob.job_number}`,
+        params.returnTo,
       );
     } catch (err: any) {
       Alert.alert(
@@ -102,12 +126,21 @@ export default function NewFlha() {
     }
   };
 
+  if (reportDraft.isRestoring) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#F1F1F7]">
+        <ActivityIndicator size="large" color="#6654D9" />
+        <Text className="mt-3 text-sm text-[#85849A]">Restoring your saved report...</Text>
+      </View>
+    );
+  }
+
   return (
     <View className="flex-1 bg-[#F1F1F7]">
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-2 rounded-xl bg-[#F1EEFF] border border-[#E4DFFF]"
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
         >
           <Text className="text-[#5141A5] font-semibold">← Back</Text>
         </Pressable>
@@ -127,7 +160,7 @@ export default function NewFlha() {
             </Text>
             <Pressable
               style={{ backgroundColor: "#B45309", padding: 10, borderRadius: 10, alignSelf: "flex-start" }}
-              onPress={() => router.back()}
+              onPress={() => goBackOrDashboard(router, params.returnTo)}
             >
               <Text className="text-xs font-semibold text-white">
                 ← Return to Dashboard
@@ -154,9 +187,10 @@ export default function NewFlha() {
           onToggle={toggleAcknowledgement}
         />
 
+        <ReportDraftControls status={reportDraft.status} isRestoring={reportDraft.isRestoring} onSave={() => void reportDraft.saveNow()} disabled={!selectedJob || isSubmitting} />
         <FlhaSubmitButton
           label="Submit Assessment"
-          disabled={!selectedJob || !acknowledgement}
+          disabled={!selectedJob || !acknowledgement || reportDraft.isRestoring}
           isSubmitting={isSubmitting}
           onPress={handleSubmit}
         />

@@ -1,3 +1,4 @@
+import { goBackOrDashboard } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback } from "react";
 import {
   ScrollView,
@@ -79,7 +80,7 @@ export default function FormsScreen() {
           Return to the dashboard and select a job before opening its forms.
         </Text>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router)}
           style={{
             backgroundColor: "#5141A5",
             paddingHorizontal: 18,
@@ -116,7 +117,7 @@ export default function FormsScreen() {
           dashboard and select it again.
         </Text>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router)}
           style={{
             backgroundColor: "#5141A5",
             paddingHorizontal: 18,
@@ -140,7 +141,7 @@ export default function FormsScreen() {
       >
         <View className="flex-row justify-between items-center mb-2">
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => goBackOrDashboard(router)}
             className="self-start flex-row items-center rounded-lg border border-[#E9E8F1] bg-white px-3 py-2"
             accessibilityRole="button"
             accessibilityLabel="Go back to dashboard"

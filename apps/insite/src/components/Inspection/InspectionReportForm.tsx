@@ -1,4 +1,4 @@
-import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
+import { goBackOrDashboard, showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, {
   useCallback,
   useEffect,
@@ -19,6 +19,8 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Crypto from "expo-crypto";
+import { useReportDraft } from "@/hooks/useReportDraft";
+import { ReportDraftControls } from "@/components/Common/ReportDraftControls";
 
 import { useSupabase } from "@/hooks/useSupabase";
 import { useJob } from "@/context/JobContext";
@@ -90,7 +92,7 @@ function formatTimestamp(value: string) {
 
 export default function InspectionReportForm() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ jobId?: string; id?: string }>();
+  const params = useLocalSearchParams<{ jobId?: string; id?: string; returnTo?: string }>();
   const reportId = params.id ? Number(params.id) : undefined;
   const isEditing = Number.isFinite(reportId) && !!reportId && reportId > 0;
   const parsedJobId = params.jobId ? Number(params.jobId) : undefined;
@@ -116,7 +118,7 @@ export default function InspectionReportForm() {
     current: 0,
     total: 0,
   });
-  const [startedAt] = useState(() => new Date().toISOString());
+  const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
   const [originalStartedAt, setOriginalStartedAt] = useState<string | null>(
     null,
   );
@@ -133,6 +135,29 @@ export default function InspectionReportForm() {
   const jobId = isEditing ? (reportJobId ?? parsedJobId) : parsedJobId;
   const { selectedJob: hydratedJob, isLoadingJob } = useJobHydration(jobId);
   const activeJob = hydratedJob?.id === jobId ? hydratedJob : (contextSelectedJob?.id === jobId ? contextSelectedJob : null);
+
+  const restoreDraft = useCallback((saved: {
+    areas: InspectionArea[];
+    generalPhotos: InspectionPhoto[];
+    startedAt: string;
+    deletedAttachmentIds: number[];
+    deletedStoragePaths: string[];
+  }) => {
+    setAreas(saved.areas);
+    setGeneralPhotos(saved.generalPhotos);
+    setStartedAt(saved.startedAt);
+    setDeletedAttachmentIds(saved.deletedAttachmentIds ?? []);
+    setDeletedStoragePaths(saved.deletedStoragePaths ?? []);
+  }, []);
+  const reportDraft = useReportDraft({
+    userId: user?.id,
+    jobId: parsedJobId,
+    reportType: "inspection_reports",
+    value: { areas, generalPhotos, startedAt, deletedAttachmentIds, deletedStoragePaths },
+    onRestore: restoreDraft,
+    enabled: !isEditing && !!parsedJobId,
+  });
+
 
   useEffect(() => {
     if (!isEditing || !reportId) return;
@@ -368,7 +393,7 @@ export default function InspectionReportForm() {
             defaultTag: "Inspection",
             filePrefix: "inspection",
             submissionId: submissionIdRef.current ?? undefined,
-            concurrency: 3,
+            concurrency: 1,
           });
           submissionId = upload.submissionId;
           submissionIdRef.current = upload.submissionId;
@@ -433,7 +458,7 @@ export default function InspectionReportForm() {
           }
         }
         if (jobId) invalidateFormDetailsCache(jobId, "inspection_reports");
-        showSuccessAndGoBack(router, `Inspection report #${reportId} was updated.`);
+        showSuccessAndGoBack(router, `Inspection report #${reportId} was updated.`, params.returnTo);
       } else {
         const idempotencyKey = submissionId ?? Crypto.randomUUID();
         const { data, error } = await supabase
@@ -452,8 +477,9 @@ export default function InspectionReportForm() {
         if (submissionId) await commitSuccess(submissionId);
         submissionIdRef.current = null;
         uploadedAttachmentsRef.current = null;
+        await reportDraft.discardDraft();
         invalidateFormDetailsCache(jobId, "inspection_reports");
-        showSuccessAndGoBack(router, `Inspection report #${data} was submitted.`);
+        showSuccessAndGoBack(router, `Inspection report #${data} was submitted.`, params.returnTo);
       }
     } catch (error) {
       Alert.alert(
@@ -480,7 +506,7 @@ export default function InspectionReportForm() {
       <View className="flex-row items-center justify-between border-b border-[#E9E8F1] bg-white px-5 py-4">
         <Pressable
           className="rounded-lg border border-[#E9E8F1] bg-[#F1EEFF] px-3 py-1.5"
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router, params.returnTo)}
           disabled={isSubmitting}
         >
           <Text className="text-md font-medium text-[#5141A5]">← Back</Text>
@@ -490,7 +516,7 @@ export default function InspectionReportForm() {
       </View>
 
       <KeyboardAwareContainer ref={scrollRef} enabled={!addAreaVisible}>
-        {isLoading ? (
+        {isLoading || (!isEditing && reportDraft.isRestoring) ? (
           <View className="items-center justify-center py-12">
             <ActivityIndicator size="large" color="#6654D9" />
             <Text className="mt-3 text-sm text-[#85849A]">
@@ -649,9 +675,18 @@ export default function InspectionReportForm() {
               </View>
             )}
 
+            {!isEditing && (
+              <ReportDraftControls
+                status={reportDraft.status}
+                isRestoring={reportDraft.isRestoring}
+                onSave={() => void reportDraft.saveNow()}
+                disabled={!canSubmit || isSubmitting}
+              />
+            )}
+
             <Pressable
               onPress={() => void handleSubmit()}
-              disabled={isSubmitting || !canSubmit}
+              disabled={isSubmitting || !canSubmit || (!isEditing && reportDraft.isRestoring)}
               className={`mb-6 items-center rounded-xl p-4 ${isSubmitting || !canSubmit ? "bg-slate-300" : "bg-[#5141A5]"}`}
             >
               {isSubmitting ? (
