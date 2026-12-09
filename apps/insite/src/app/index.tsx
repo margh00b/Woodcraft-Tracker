@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import JobSearchBar from "@/components/JobSearchBar/JobSearchBar";
 import ActiveJobCard from "@/components/Common/ActiveJobCard/ActiveJobCard";
+import { CompletedReportsList } from "@/components/Common/CompletedReportsList";
 import { useJob, type JobOption } from "@/context/JobContext";
 import { useActiveJobSelection } from "@/hooks/useActiveJobSelection";
 import { useSupabase } from "@/hooks/useSupabase";
@@ -122,6 +123,18 @@ export default function HomeScreen() {
           Search for a job or select one assigned to you.
         </Text>
         <JobSearchBar />
+
+        <View className="mb-6 mt-5">
+          <View className="mb-3">
+            <Text className="text-md font-bold uppercase tracking-wider text-[#85849A]">
+              Completed Reports
+            </Text>
+            <Text className="mt-1 text-sm text-[#85849A]">
+              Your submitted reports across all jobs.
+            </Text>
+          </View>
+          <CompletedReportsList />
+        </View>
 
         {searchResultJob && (
           <View className="mb-6 mt-1 rounded-[22px] border border-[#E9E8F1] bg-white p-4">

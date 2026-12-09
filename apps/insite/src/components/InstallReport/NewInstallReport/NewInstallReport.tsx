@@ -45,6 +45,8 @@ import {
   validateMandatoryOpenings,
 } from "@/utils/installReports/photos";
 import { getWebAPIUrl } from "@/utils/api";
+import { useReportDraft } from "@/hooks/useReportDraft";
+import { ReportDraftControls } from "@/components/Common/ReportDraftControls";
 
 function showInstallReportAlert(title: string, message: string) {
   if (Platform.OS === "web") {
@@ -82,6 +84,25 @@ export default function NewInstallReport() {
   const [photoPickerTarget, setPhotoPickerTarget] = useState<
     string | "generic" | null
   >(null);
+  const restoreDraft = useCallback((saved: {
+    checklist: ChecklistState;
+    notes: string;
+    openings: OpeningEntry[];
+    genericPhotos: PhotoInfo[];
+  }) => {
+    setChecklist(saved.checklist);
+    setNotes(saved.notes);
+    setOpenings(saved.openings);
+    setGenericPhotos(saved.genericPhotos);
+  }, []);
+  const reportDraft = useReportDraft({
+    userId: user?.id,
+    jobId: validJobId,
+    reportType: "install_reports",
+    value: { checklist, notes, openings, genericPhotos },
+    onRestore: restoreDraft,
+    enabled: !!validJobId,
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { uploadPhotos, isUploading, uploadProgress } =
     usePhotoUploadPipeline();
@@ -345,6 +366,7 @@ export default function NewInstallReport() {
       // -------------------------------
 
       await clearPendingSubmission(submissionId);
+      await reportDraft.discardDraft();
 
       submissionIdRef.current = null;
       invalidateFormDetailsCache(selectedJob.id, "install_reports");
@@ -385,7 +407,7 @@ export default function NewInstallReport() {
     }
   };
 
-  if (isLoadingJob) return <View className="flex-1 items-center justify-center bg-[#F1F1F7]"><ActivityIndicator size="large" color="#6654D9" /><Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text></View>;
+  if (isLoadingJob || reportDraft.isRestoring) return <View className="flex-1 items-center justify-center bg-[#F1F1F7]"><ActivityIndicator size="large" color="#6654D9" /><Text className="mt-3 text-sm text-[#85849A]">Loading job...</Text></View>;
 
   return (
     <View className="flex-1 bg-[#F1F1F7]">
@@ -506,13 +528,14 @@ export default function NewInstallReport() {
               </Text>
             )}
 
+            <ReportDraftControls status={reportDraft.status} isRestoring={reportDraft.isRestoring} onSave={() => void reportDraft.saveNow()} disabled={!selectedJob || isSubmitting || isUploading} />
             <Pressable
               className={`p-4 rounded-xl items-center mb-6 ${
                 !isSubmitting
                   ? "bg-[#5141A5] active:bg-slate-800"
                   : "bg-slate-300"
               }`}
-              disabled={isSubmitting}
+              disabled={isSubmitting || reportDraft.isRestoring}
               onPress={() => void handleSubmit()}
             >
               {isSubmitting ? (
