@@ -1,3 +1,4 @@
+import { goBackOrDashboard } from "@/utils/showSuccessAndGoBack";
 import { showSuccessAndGoBack } from "@/utils/showSuccessAndGoBack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -578,7 +579,7 @@ export default function EditInstallReport({
       <View className="flex-row items-center justify-between px-5 py-4 bg-white border-b border-[#E9E8F1]">
         <Pressable
           className="px-3 py-1.5 rounded-lg bg-[#F1EEFF] border border-[#E9E8F1]"
-          onPress={() => router.back()}
+          onPress={() => goBackOrDashboard(router)}
           disabled={isSubmitting}
         >
           <Text className="text-[#5141A5] font-medium text-md">← Back</Text>
@@ -606,7 +607,7 @@ export default function EditInstallReport({
             </Text>
             <Pressable
               className="mt-2 self-start rounded-lg bg-amber-600 px-3 py-2"
-              onPress={() => router.back()}
+              onPress={() => goBackOrDashboard(router)}
             >
               <Text className="text-xs font-semibold text-white">
                 ← Return to Dashboard

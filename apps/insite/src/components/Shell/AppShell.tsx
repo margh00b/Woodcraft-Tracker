@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, useRouter, useSegments, usePathname, useGlobalSearchParams } from "expo-router";
+import { clearWebNavigationHistory, recordWebNavigationRoute } from "@/utils/showSuccessAndGoBack";
 
 import { useSupabase } from "@/hooks/useSupabase";
 import { useJob } from "@/context/JobContext";
@@ -18,6 +19,9 @@ export default function AppShell() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
+  const globalParams = useGlobalSearchParams();
+  const searchParamsKey = JSON.stringify(globalParams);
   const [fontsLoaded] = useFonts({
     Quicksand_400Regular,
     Quicksand_500Medium,
@@ -63,6 +67,7 @@ export default function AppShell() {
     typeof user?.app_metadata?.role === "string" ? user.app_metadata.role : "";
 
   const handleSignOut = async () => {
+    clearWebNavigationHistory();
     const { error } = await supabase.auth.signOut();
 
     if (error) {
